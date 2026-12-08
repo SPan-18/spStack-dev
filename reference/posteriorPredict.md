@@ -66,9 +66,9 @@ the posterior predictive distribution of the latent process, the mean,
 and the response at the new locations or times. An entry with the tag
 `prediction` is added and contains the new coordinates and covariates,
 and whether the joint posterior predictive samples were requested. For
-an `spLMstack` object fit with lazy sampling (see its argument
-`weight.tol`), predictions are made only for the candidate models that
-have posterior samples.
+an `spLMstack`, `svcLMstack` or `stvcLMstack` object fit with lazy
+sampling (see their argument `weight.tol`), predictions are made only
+for the candidate models that have posterior samples.
 
 ## See also
 

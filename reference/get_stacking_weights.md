@@ -131,13 +131,13 @@ w_hat <- get_stacking_weights(loopd_mat)
 #> ℹ Problem: 1 variable, 2 constraints (DCP)
 #> ℹ Your problem is compiled with the CPP canonicalization backend.
 #> ℹ Compilation: "CLARABEL" via CVXR::FlipObjective -> CVXR::Dcp2Cone -> CVXR::CvxAttr2Constr -> CVXR::ConeMatrixStuffing -> CVXR::Clarabel_Solver
-#> ℹ Compile time: 0.155s
+#> ℹ Compile time: 0.12s
 #> ─────────────────────────────── Numerical solver ───────────────────────────────
 #> ──────────────────────────────────── Summary ───────────────────────────────────
 #> ✔ Status: optimal
 #> ✔ Optimal value: -16.7879
-#> ℹ Compile time: 0.155s
-#> ℹ Solver time: 0.051s
+#> ℹ Compile time: 0.12s
+#> ℹ Solver time: 0.038s
 print(round(w_hat$weights, 4))
 #> [1] 0 0 0 0 0 0 0 1 0
 print(w_hat$solver)

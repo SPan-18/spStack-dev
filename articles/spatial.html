@@ -381,7 +381,7 @@ each candidate model.</p>
 <span><span class="co">#&gt; [1] "optimal"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">mod3</span><span class="op">$</span><span class="va">run.time</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    user  system elapsed </span></span>
-<span><span class="co">#&gt;   1.238   0.009   0.632</span></span></code></pre></div>
+<span><span class="co">#&gt;   1.111   0.007   0.554</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="analyzing-samples-from-the-stacked-posterior">Analyzing samples from the stacked posterior<a class="anchor" aria-label="anchor" href="#analyzing-samples-from-the-stacked-posterior"></a>
@@ -666,7 +666,7 @@ weights, its status, and the runtime by the following.</p>
 <span><span class="co">#&gt; [1] "optimal"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">mod2</span><span class="op">$</span><span class="va">run.time</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    user  system elapsed </span></span>
-<span><span class="co">#&gt;  58.948   0.046  15.532</span></span></code></pre></div>
+<span><span class="co">#&gt;  47.982   0.033  13.009</span></span></code></pre></div>
 <p>Further, we can recover the posterior samples of the scale parameters
 by passing the output obtained by running <code><a href="../reference/spGLMstack.html">spGLMstack()</a></code> once
 again through <code><a href="../reference/recoverGLMscale.html">recoverGLMscale()</a></code>.</p>
@@ -1054,8 +1054,8 @@ and the boundary adjustment parameter.</p>
 <span>                        n.samples <span class="op">=</span> <span class="fl">1000</span>, verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="va">mod_svc3</span><span class="op">$</span><span class="va">stacking.summary</span><span class="op">[</span><span class="va">mod_svc3</span><span class="op">$</span><span class="va">stacking.weights</span> <span class="op">&gt;</span> <span class="fl">0.01</span>, <span class="op">]</span></span>
 <span><span class="co">#&gt;         phi[1] phi[2] nu[1] nu[2] boundary weight</span></span>
-<span><span class="co">#&gt; Model 3      8      4   1.5   1.5     0.50  0.373</span></span>
-<span><span class="co">#&gt; Model 8      8      4   1.5   1.5     0.75  0.627</span></span>
+<span><span class="co">#&gt; Model 3      8      4   1.5   1.5     0.50   0.06</span></span>
+<span><span class="co">#&gt; Model 8      8      4   1.5   1.5     0.75   0.94</span></span>
 <span><span class="va">post_svc_pois</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/stackedSampler.html">stackedSampler</a></span><span class="op">(</span><span class="va">mod_svc3</span><span class="op">)</span></span></code></pre></div>
 <p>The true value of the fixed effects is
 <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mn>2</mn><mo>,</mo><mi>−</mi><mn>0.5</mn><mo>,</mo><mn>0.3</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\beta = (2, -0.5, 0.3)</annotation></semantics></math>.</p>
@@ -1063,9 +1063,9 @@ and the boundary adjustment parameter.</p>
 <code class="sourceCode R"><span><span class="va">summary_beta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">post_svc_pois</span><span class="op">$</span><span class="va">beta</span>, <span class="fl">1</span>, <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile</a></span><span class="op">(</span><span class="va">x</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.025</span>, <span class="fl">0.5</span>, <span class="fl">0.975</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">summary_beta</span><span class="op">)</span></span>
 <span><span class="co">#&gt;                   2.5%        50%     97.5%</span></span>
-<span><span class="co">#&gt; (Intercept)  0.6426645  2.1660841 3.7157083</span></span>
-<span><span class="co">#&gt; x1          -2.6425960 -0.5633771 1.7617489</span></span>
-<span><span class="co">#&gt; x2           0.2129581  0.3592136 0.5266864</span></span></code></pre></div>
+<span><span class="co">#&gt; (Intercept)  0.5910995  2.1424501 3.5139437</span></span>
+<span><span class="co">#&gt; x1          -3.2711494 -0.5255742 2.0043020</span></span>
+<span><span class="co">#&gt; x2           0.2056130  0.3422161 0.4951981</span></span></code></pre></div>
 <div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_vs_truth</span><span class="op">(</span><span class="va">dat</span><span class="op">$</span><span class="va">z2_true</span>, <span class="va">post_svc_pois</span><span class="op">$</span><span class="va">z</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, <span class="op">]</span>, <span class="st">"z0"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">plot_vs_truth</span><span class="op">(</span><span class="va">dat</span><span class="op">$</span><span class="va">z_true</span>, <span class="va">post_svc_pois</span><span class="op">$</span><span class="va">z</span><span class="op">[</span><span class="va">n</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span>, <span class="op">]</span>, <span class="st">"z1"</span><span class="op">)</span></span></code></pre></div>

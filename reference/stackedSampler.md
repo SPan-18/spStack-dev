@@ -63,7 +63,10 @@ proceed from the *stacked* posterior, \$\$ \tilde{p}(\cdot \mid y) =
 models.
 
 If the fit used lazy sampling (see the argument `weight.tol` of
-[`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md)),
+[`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md),
+[`svcLMstack()`](https://span-18.github.io/spStack-dev/reference/svcLMstack.md)
+and
+[`stvcLMstack()`](https://span-18.github.io/spStack-dev/reference/stvcLMstack.md)),
 only the sampled models are drawn from, with probabilities given by its
 element `weights.sampling`.
 
@@ -121,7 +124,7 @@ print(mod1$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod1$run.time)
 #>    user  system elapsed 
-#>   0.040   0.000   0.028 
+#>   0.030   0.000   0.023 
 
 post_samps <- stackedSampler(mod1)
 post_beta <- post_samps$beta

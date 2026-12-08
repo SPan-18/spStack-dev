@@ -22,6 +22,7 @@ svcLMstack(
   parallel = FALSE,
   solver = NULL,
   verbose = TRUE,
+  weight.tol = 1e-04,
   ...
 )
 ```
@@ -111,6 +112,17 @@ svcLMstack(
 
   logical. If `TRUE`, prints model-specific optimal stacking weights.
 
+- weight.tol:
+
+  a non-negative number, `1e-4` by default, that controls lazy sampling
+  when `loopd.method = 'exact'`. If positive, the leave-one-out
+  predictive densities and the stacking weights of all candidate models
+  are found first, and posterior samples are then drawn only for the
+  models with stacking weight at least `weight.tol` (the models with the
+  largest weight are always sampled). If `0`, every candidate model is
+  sampled. Ignored if `loopd.method = 'PSIS'`, which needs the posterior
+  samples of every candidate model.
+
 - ...:
 
   currently no additional argument.
@@ -128,6 +140,8 @@ tags -
   process variances (`sigmaSq.z`) and the spatially varying coefficients
   (`z`) for that model, as in
   [`svcLMexact()`](https://span-18.github.io/spStack-dev/reference/svcLMexact.md).
+  With lazy sampling (see `weight.tol`), the entry of a model that was
+  not sampled is `NULL`.
 
 - `loopd`:
 
@@ -156,6 +170,19 @@ tags -
   a numeric vector of length equal to the number of candidate models
   storing the optimal stacking weights.
 
+- `active`:
+
+  only with lazy sampling: a logical vector, `TRUE` for the candidate
+  models that have posterior samples.
+
+- `weights.sampling`:
+
+  only with lazy sampling: the stacking weights set to zero for the
+  models without posterior samples and renormalized to sum to one.
+  [`stackedSampler()`](https://span-18.github.io/spStack-dev/reference/stackedSampler.md)
+  uses these instead of `stacking.weights`. It is absent if the stacking
+  weights could not be computed, in which case every model is sampled.
+
 - `run.time`:
 
   a `proc_time` object with runtime details.
@@ -179,7 +206,9 @@ tags -
   there is an issue: numerical flags of candidate models with stacking
   weight above 0.05 (extreme candidates with negligible weight are
   expected in a stacking grid and are only counted), Pareto \\k\\ values
-  above the threshold for any model, and solver problems.
+  above the threshold for any model, and solver problems. With lazy
+  sampling, the `min.pivot` of a model that was not sampled refers to
+  the factorization of the marginal covariance of the response only.
 
 This object can be used to make predictions at new locations with
 [`posteriorPredict()`](https://span-18.github.io/spStack-dev/reference/posteriorPredict.md)
@@ -257,8 +286,10 @@ mod1 <- svcLMstack(y_svc ~ x1 + x2 + (x1), data = dat,
 #> | Model 6 |       8|       8|    1.5|    1.5|               0.25|               0.25| 0.000  |
 #> +---------+--------+--------+-------+-------+-------------------+-------------------+--------+
 #> 
+#> Posterior samples drawn for 3 of 6 candidate models (weight.tol = 1e-04).
+#> 
 post_samps <- stackedSampler(mod1)
 n <- nrow(dat)
 cor(apply(post_samps$z[n + 1:n, ], 1, median), dat$z_true)
-#> [1] 0.9704609
+#> [1] 0.9676727
 ```

@@ -307,7 +307,7 @@ print(mod3$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod3$run.time)
 #>    user  system elapsed 
-#>   1.238   0.009   0.632
+#>   1.111   0.007   0.554
 ```
 
 ### Analyzing samples from the stacked posterior
@@ -631,7 +631,7 @@ print(mod2$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod2$run.time)
 #>    user  system elapsed 
-#>  58.948   0.046  15.532
+#>  47.982   0.033  13.009
 ```
 
 Further, we can recover the posterior samples of the scale parameters by
@@ -1052,8 +1052,8 @@ mod_svc3 <- svcGLMstack(y_svc_pois ~ x1 + x2 + (x1), data = dat,
                         n.samples = 1000, verbose = FALSE)
 mod_svc3$stacking.summary[mod_svc3$stacking.weights > 0.01, ]
 #>         phi[1] phi[2] nu[1] nu[2] boundary weight
-#> Model 3      8      4   1.5   1.5     0.50  0.373
-#> Model 8      8      4   1.5   1.5     0.75  0.627
+#> Model 3      8      4   1.5   1.5     0.50   0.06
+#> Model 8      8      4   1.5   1.5     0.75   0.94
 post_svc_pois <- stackedSampler(mod_svc3)
 ```
 
@@ -1064,9 +1064,9 @@ The true value of the fixed effects is $`\beta = (2, -0.5, 0.3)`$.
 summary_beta <- t(apply(post_svc_pois$beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975))))
 print(summary_beta)
 #>                   2.5%        50%     97.5%
-#> (Intercept)  0.6426645  2.1660841 3.7157083
-#> x1          -2.6425960 -0.5633771 1.7617489
-#> x2           0.2129581  0.3592136 0.5266864
+#> (Intercept)  0.5910995  2.1424501 3.5139437
+#> x1          -3.2711494 -0.5255742 2.0043020
+#> x2           0.2056130  0.3422161 0.4951981
 ```
 
 ``` r

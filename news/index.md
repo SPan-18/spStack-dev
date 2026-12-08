@@ -19,8 +19,11 @@
   [`spLMexact()`](https://span-18.github.io/spStack-dev/reference/spLMexact.md)/[`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md)
   the inverse-gamma prior is on the noise variance `sigmaSq`; stacked
   fits store `model.params` and `stacking.summary`.
-- [`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md)
-  gains `weight.tol` (default `1e-4`) for lazy sampling with exact LOO:
+- [`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md),
+  [`svcLMstack()`](https://span-18.github.io/spStack-dev/reference/svcLMstack.md)
+  and
+  [`stvcLMstack()`](https://span-18.github.io/spStack-dev/reference/stvcLMstack.md)
+  gain `weight.tol` (default `1e-4`) for lazy sampling with exact LOO:
   posterior samples are drawn only for candidate models with stacking
   weight at least `weight.tol`; the others have `NULL` samples. Set
   `weight.tol = 0` to sample every model.

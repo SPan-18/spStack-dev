@@ -106,7 +106,7 @@ $$
 where \(\mathcal{M} = \{M_1, \ldots, M_g\}\) is the collection of candidate
 models.</p>
 <p>If the fit used lazy sampling (see the argument <code>weight.tol</code> of
-<code><a href="spLMstack.html">spLMstack()</a></code>), only the sampled models are drawn from, with probabilities
+<code><a href="spLMstack.html">spLMstack()</a></code>, <code><a href="svcLMstack.html">svcLMstack()</a></code> and <code><a href="stvcLMstack.html">stvcLMstack()</a></code>), only the sampled models are drawn from, with probabilities
 given by its element <code>weights.sampling</code>.</p>
     </div>
     <div class="section level2">
@@ -159,7 +159,7 @@ Sudipto Banerjee <a href="mailto:sudipto@ucla.edu">sudipto@ucla.edu</a></p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "optimal"</span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">mod1</span><span class="op">$</span><span class="va">run.time</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    user  system elapsed </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   0.040   0.000   0.028 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   0.030   0.000   0.023 </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">post_samps</span> <span class="op">&lt;-</span> <span class="fu">stackedSampler</span><span class="op">(</span><span class="va">mod1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">post_beta</span> <span class="op">&lt;-</span> <span class="va">post_samps</span><span class="op">$</span><span class="va">beta</span></span></span>

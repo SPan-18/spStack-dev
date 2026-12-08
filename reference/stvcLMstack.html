@@ -72,6 +72,7 @@ inference by stacking predictive densities.</p>
 <span>  parallel <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  solver <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  weight.tol <span class="op">=</span> <span class="fl">1e-04</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -165,6 +166,17 @@ supported by the <a href="https://www.cvxgrp.org/CVXR/reference/CVXR-package.htm
 stacking weights.</p></dd>
 
 
+<dt id="arg-weight-tol">weight.tol<a class="anchor" aria-label="anchor" href="#arg-weight-tol"></a></dt>
+<dd><p>a non-negative number, <code>1e-4</code> by default, that
+controls lazy sampling when <code>loopd.method = 'exact'</code>. If positive, the
+leave-one-out predictive densities and the stacking weights of all candidate
+models are found first, and posterior samples are then drawn only for the
+models with stacking weight at least <code>weight.tol</code> (the models with the
+largest weight are always sampled). If <code>0</code>, every candidate model is
+sampled. Ignored if <code>loopd.method = 'PSIS'</code>, which needs the posterior
+samples of every candidate model.</p></dd>
+
+
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>currently no additional argument.</p></dd>
 
@@ -178,7 +190,9 @@ with each entry corresponding to a list of length 4, containing posterior
 samples of fixed effects (<code>beta</code>), the noise variance
 (<code>sigmaSq</code>), the process variances (<code>sigmaSq.z</code>) and the
 spatial-temporal effects (<code>z</code>) for that model, as in
-<code><a href="stvcLMexact.html">stvcLMexact()</a></code>.</p></dd>
+<code><a href="stvcLMexact.html">stvcLMexact()</a></code>. With lazy sampling (see
+<code>weight.tol</code>), the entry of a model that was not sampled is
+<code>NULL</code>.</p></dd>
 
 <dt><code>loopd</code></dt>
 <dd><p>a list of length equal to total number of candidate models with
@@ -202,6 +216,17 @@ containing its parameters and its optimal stacking weight, for display.</p></dd>
 <dd><p>a numeric vector of length equal to the number of
 candidate models storing the optimal stacking weights.</p></dd>
 
+<dt><code>active</code></dt>
+<dd><p>only with lazy sampling: a logical vector, <code>TRUE</code> for
+the candidate models that have posterior samples.</p></dd>
+
+<dt><code>weights.sampling</code></dt>
+<dd><p>only with lazy sampling: the stacking weights set
+to zero for the models without posterior samples and renormalized to sum to
+one. <code><a href="stackedSampler.html">stackedSampler()</a></code> uses these instead of <code>stacking.weights</code>. It is
+absent if the stacking weights could not be computed, in which case every
+model is sampled.</p></dd>
+
 <dt><code>run.time</code></dt>
 <dd><p>a <code>proc_time</code> object with runtime details.</p></dd>
 
@@ -223,7 +248,9 @@ order, the attempts with their status, and whether the fallback
 candidate models with stacking weight above 0.05 (extreme candidates with
 negligible weight are expected in a stacking grid and are only counted),
 Pareto \(k\) values above the threshold for any model, and solver
-problems.</p></dd>
+problems. With lazy sampling, the <code>min.pivot</code> of a model that was not
+sampled refers to the factorization of the marginal covariance of the
+response only.</p></dd>
 
 
 </dl><p>This object can be used to make predictions at new locations or times with
@@ -312,10 +339,12 @@ Sudipto Banerjee <a href="mailto:sudipto@ucla.edu">sudipto@ucla.edu</a></p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> | Model 18 |      3|      8|            0.25| 0.000  |</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> +----------+-------+-------+----------------+--------+</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Posterior samples drawn for 3 of 18 candidate models (weight.tol = 1e-04).</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-in"><span><span class="va">post_samps</span> <span class="op">&lt;-</span> <span class="fu"><a href="stackedSampler.html">stackedSampler</a></span><span class="op">(</span><span class="va">mod1</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">dat</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">post_samps</span><span class="op">$</span><span class="va">z</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="va">n</span>, <span class="op">]</span>, <span class="fl">1</span>, <span class="va">median</span><span class="op">)</span>, <span class="va">dat</span><span class="op">$</span><span class="va">z1_true</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.9076938</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.9135989</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># independent processes (r = 2): vector-valued candidates via list()</span></span></span>
 <span class="r-in"><span><span class="va">mod.list2</span> <span class="op">&lt;-</span> <span class="fu"><a href="candidateModels.html">candidateModels</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>phi_s <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span>,</span></span>
