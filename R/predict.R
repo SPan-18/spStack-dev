@@ -30,9 +30,10 @@
 #' predictive distribution of the latent process, the mean, and the response at
 #' the new locations or times. An entry with the tag `prediction` is added
 #' and contains the new coordinates and covariates, and whether the joint
-#' posterior predictive samples were requested. For an `spLMstack` object fit
-#' with lazy sampling (see its argument `weight.tol`), predictions are made
-#' only for the candidate models that have posterior samples.
+#' posterior predictive samples were requested. For an `spLMstack`, `svcLMstack`
+#' or `stvcLMstack` object fit with lazy sampling (see their argument
+#' `weight.tol`), predictions are made only for the candidate models that have
+#' posterior samples.
 #' @author Soumyakanti Pan <span18@ucla.edu>,\cr
 #' Sudipto Banerjee <sudipto@ucla.edu>
 #' @seealso [spLMexact()], [spLMstack()], [spGLMexact()], [spGLMstack()],
@@ -398,7 +399,10 @@ posteriorPredict <- function(mod_out, coords_new, covars_new, joint = FALSE,
         storage.mode(n.samples) <- "integer"
         storage.mode(joint) <- "integer"
 
-        for(i in seq_len(nModels)){
+        # models without posterior samples (lazy sampling) are skipped
+        active <- if(is.null(mod_out$active)) rep(TRUE, nModels) else mod_out$active
+
+        for(i in which(active)){
 
             # process parameters, by name; process variances sigmaSq.z = sigmaSq/noise_sp_ratio
             pars <- model_params(mod_out, i)
@@ -462,7 +466,10 @@ posteriorPredict <- function(mod_out, coords_new, covars_new, joint = FALSE,
             }
         }
 
-        for(i in seq_len(nModels)){
+        # models without posterior samples (lazy sampling) are skipped
+        active <- if(is.null(mod_out$active)) rep(TRUE, nModels) else mod_out$active
+
+        for(i in which(active)){
 
             pars <- model_params(mod_out, i)
             phi <- as.double(pars[["phi"]])

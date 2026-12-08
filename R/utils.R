@@ -1015,7 +1015,7 @@ vc_candidate_groups <- function(par1, par2){
 
 # runs fit_group over the candidate groups, sequentially or with the future plan
 # set by the user (parallel = TRUE), and puts the results back in candidate order
-vc_run_groups <- function(groups, fit_group, n.models, parallel){
+vc_run_groups <- function(groups, fit_group, n.models, parallel, quiet = FALSE){
 
   if(parallel){
     current_plan <- future::plan()
@@ -1036,7 +1036,7 @@ vc_run_groups <- function(groups, fit_group, n.models, parallel){
     }
     res <- future_lapply(seq_along(groups), fit_group, future.seed = TRUE)
   }else{
-    if(!inherits(future::plan(), "sequential")){
+    if(!quiet && !inherits(future::plan(), "sequential")){
       message("Parallelization plan other than 'sequential' setup but parallel is set to FALSE. Ignoring parallelization plan.")
     }
     res <- lapply(seq_along(groups), fit_group)
@@ -1280,4 +1280,32 @@ check_vc_boundaries <- function(eps){
     message("candidate.models contains boundary < 0.1: the latent pseudo-data of observations at the edge of the support (y = 0, or y = trials) are very diffuse (standard deviation about 1/boundary on the linear predictor scale). Larger boundary values are recommended.")
   }
   invisible(eps)
+}
+
+# lazy sampling in the Gaussian stacks: TRUE if only the sampled models are
+# to be drawn from
+check_weight_tol <- function(weight.tol, loopd.method, user.set){
+
+  if(!is.numeric(weight.tol) || length(weight.tol) != 1 ||
+     !is.finite(weight.tol) || weight.tol < 0){
+    stop("error: weight.tol must be a non-negative number.", call. = FALSE)
+  }
+  if(loopd.method == "psis" && user.set && weight.tol > 0){
+    message("weight.tol is ignored with loopd.method = 'PSIS': every candidate
+    model is sampled.")
+  }
+  weight.tol > 0 && loopd.method == "exact"
+
+}
+
+# models to sample and their weights; all models if the weights are NA
+lazy_active <- function(weights, weight.tol){
+
+  if(anyNA(weights)){
+    return(list(active = rep(TRUE, length(weights)), weights = NULL))
+  }
+  active <- weights >= min(weight.tol, max(weights))
+  w <- ifelse(active, weights, 0)
+  list(active = active, weights = w / sum(w))
+
 }

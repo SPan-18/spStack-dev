@@ -18,6 +18,7 @@ svcLMstack(
   parallel = FALSE,
   solver = NULL,
   verbose = TRUE,
+  weight.tol = 1e-04,
   ...
 )
 }
@@ -79,6 +80,15 @@ supported by the \link[CVXR]{CVXR-package} package.}
 \item{verbose}{logical. If \code{TRUE}, prints model-specific optimal
 stacking weights.}
 
+\item{weight.tol}{a non-negative number, \code{1e-4} by default, that
+controls lazy sampling when \code{loopd.method = 'exact'}. If positive, the
+leave-one-out predictive densities and the stacking weights of all candidate
+models are found first, and posterior samples are then drawn only for the
+models with stacking weight at least \code{weight.tol} (the models with the
+largest weight are always sampled). If \code{0}, every candidate model is
+sampled. Ignored if \code{loopd.method = 'PSIS'}, which needs the posterior
+samples of every candidate model.}
+
 \item{...}{currently no additional argument.}
 }
 \value{
@@ -90,7 +100,9 @@ with each entry corresponding to a list of length 4, containing posterior
 samples of fixed effects (\code{beta}), the noise variance
 (\code{sigmaSq}), the process variances (\code{sigmaSq.z}) and the
 spatially varying coefficients (\code{z}) for that model, as in
-\code{\link[=svcLMexact]{svcLMexact()}}.}
+\code{\link[=svcLMexact]{svcLMexact()}}. With lazy sampling (see
+\code{weight.tol}), the entry of a model that was not sampled is
+\code{NULL}.}
 \item{\code{loopd}}{a list of length equal to total number of candidate models with
 each entry containing leave-one-out predictive densities under that
 particular model.}
@@ -103,6 +115,13 @@ length \eqn{r} if \code{process.type = 'independent'}).}
 containing its parameters and its optimal stacking weight, for display.}
 \item{\code{stacking.weights}}{a numeric vector of length equal to the number of
 candidate models storing the optimal stacking weights.}
+\item{\code{active}}{only with lazy sampling: a logical vector, \code{TRUE} for
+the candidate models that have posterior samples.}
+\item{\code{weights.sampling}}{only with lazy sampling: the stacking weights set
+to zero for the models without posterior samples and renormalized to sum to
+one. \code{\link[=stackedSampler]{stackedSampler()}} uses these instead of \code{stacking.weights}. It is
+absent if the stacking weights could not be computed, in which case every
+model is sampled.}
 \item{\code{run.time}}{a \code{proc_time} object with runtime details.}
 \item{\code{diagnostics}}{a list of diagnostics. Element \code{numerical} is a
 data frame with one row per candidate model (per candidate model and
@@ -121,7 +140,9 @@ order, the attempts with their status, and whether the fallback
 candidate models with stacking weight above 0.05 (extreme candidates with
 negligible weight are expected in a stacking grid and are only counted),
 Pareto \eqn{k} values above the threshold for any model, and solver
-problems.}
+problems. With lazy sampling, the \code{min.pivot} of a model that was not
+sampled refers to the factorization of the marginal covariance of the
+response only.}
 }
 This object can be used to make predictions at new locations with
 \code{\link[=posteriorPredict]{posteriorPredict()}} and to sample from the stacked posterior with

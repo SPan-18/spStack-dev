@@ -355,15 +355,7 @@ spLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
   }
 
   #### lazy sampling ####
-  if(!is.numeric(weight.tol) || length(weight.tol) != 1 ||
-     !is.finite(weight.tol) || weight.tol < 0){
-    stop("error: weight.tol must be a non-negative number.")
-  }
-  lazy <- weight.tol > 0 && loopd.method == "exact"
-  if(loopd.method == "psis" && !missing(weight.tol) && weight.tol > 0){
-    message("weight.tol is ignored with loopd.method = 'PSIS': every candidate
-    model is sampled.")
-  }
+  lazy <- check_weight_tol(weight.tol, loopd.method, !missing(weight.tol))
 
   ##### sampling setup #####
 
@@ -481,11 +473,9 @@ spLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
   active <- rep(TRUE, length(list_candidate))
   w_sampling <- NULL
   if(lazy){
-    if(!anyNA(w_hat)){
-      active <- w_hat >= min(weight.tol, max(w_hat))
-      w_sampling <- ifelse(active, w_hat, 0)
-      w_sampling <- w_sampling / sum(w_sampling)
-    }
+    sel <- lazy_active(w_hat, weight.tol)
+    active <- sel$active
+    w_sampling <- sel$weights
     active_groups <- lapply(cand_groups, function(idx) idx[active[idx]])
     active_groups <- active_groups[lengths(active_groups) > 0]
     fits <- fit_groups(active_groups, FALSE, 1L)

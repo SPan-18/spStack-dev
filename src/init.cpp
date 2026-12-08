@@ -27,7 +27,7 @@ static const R_CallMethodDef CallEntries[] = {
   {"stvcGLMexactLOO",         (DL_FUNC) &stvcGLMexactLOO,         27},
   {"stvcGLMexactLOOgrid",     (DL_FUNC) &stvcGLMexactLOOgrid,     27},
   {"stvcLMexact",             (DL_FUNC) &stvcLMexact,             20},
-  {"stvcLMexactGrid",         (DL_FUNC) &stvcLMexactGrid,         19},
+  {"stvcLMexactGrid",         (DL_FUNC) &stvcLMexactGrid,         20},
   {NULL, NULL, 0}
 };
 

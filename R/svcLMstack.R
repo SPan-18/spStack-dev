@@ -51,6 +51,14 @@
 #' supported by the \link[CVXR]{CVXR-package} package.
 #' @param verbose logical. If \code{TRUE}, prints model-specific optimal
 #' stacking weights.
+#' @param weight.tol a non-negative number, \code{1e-4} by default, that
+#' controls lazy sampling when \code{loopd.method = 'exact'}. If positive, the
+#' leave-one-out predictive densities and the stacking weights of all candidate
+#' models are found first, and posterior samples are then drawn only for the
+#' models with stacking weight at least \code{weight.tol} (the models with the
+#' largest weight are always sampled). If \code{0}, every candidate model is
+#' sampled. Ignored if \code{loopd.method = 'PSIS'}, which needs the posterior
+#' samples of every candidate model.
 #' @param ... currently no additional argument.
 #' @return An object of class \code{svcLMstack}, which is a list including the
 #' following tags -
@@ -60,7 +68,9 @@
 #'  samples of fixed effects (\code{beta}), the noise variance
 #'  (\code{sigmaSq}), the process variances (\code{sigmaSq.z}) and the
 #'  spatially varying coefficients (\code{z}) for that model, as in
-#'  [svcLMexact()].}
+#'  [svcLMexact()]. With lazy sampling (see
+#'  \code{weight.tol}), the entry of a model that was not sampled is
+#'  \code{NULL}.}
 #' \item{`loopd`}{a list of length equal to total number of candidate models with
 #' each entry containing leave-one-out predictive densities under that
 #' particular model.}
@@ -73,6 +83,13 @@
 #'  containing its parameters and its optimal stacking weight, for display.}
 #' \item{`stacking.weights`}{a numeric vector of length equal to the number of
 #' candidate models storing the optimal stacking weights.}
+#' \item{`active`}{only with lazy sampling: a logical vector, \code{TRUE} for
+#' the candidate models that have posterior samples.}
+#' \item{`weights.sampling`}{only with lazy sampling: the stacking weights set
+#' to zero for the models without posterior samples and renormalized to sum to
+#' one. [stackedSampler()] uses these instead of \code{stacking.weights}. It is
+#' absent if the stacking weights could not be computed, in which case every
+#' model is sampled.}
 #' \item{`run.time`}{a \code{proc_time} object with runtime details.}
 #' \item{`diagnostics`}{a list of diagnostics. Element \code{numerical} is a
 #' data frame with one row per candidate model (per candidate model and
@@ -91,7 +108,9 @@
 #' candidate models with stacking weight above 0.05 (extreme candidates with
 #' negligible weight are expected in a stacking grid and are only counted),
 #' Pareto \eqn{k} values above the threshold for any model, and solver
-#' problems.}
+#' problems. With lazy sampling, the \code{min.pivot} of a model that was not
+#' sampled refers to the factorization of the marginal covariance of the
+#' response only.}
 #' }
 #' This object can be used to make predictions at new locations with
 #' [posteriorPredict()] and to sample from the stacked posterior with
@@ -148,7 +167,8 @@
 svcLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
                        process.type, priors = "flat", candidate.models,
                        n.samples, loopd.method = "exact", parallel = FALSE,
-                       solver = NULL, verbose = TRUE, ...){
+                       solver = NULL, verbose = TRUE,
+                       weight.tol = 1e-4, ...){
 
   ##### check for unused args #####
   check_dots(...)
@@ -189,6 +209,9 @@ svcLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
     stop("loopd.method = '", loopd.method, "' is not a valid option; choose from c('exact', 'PSIS').")
   }
 
+  #### lazy sampling ####
+  lazy <- check_weight_tol(weight.tol, loopd.method, !missing(weight.tol))
+
   ##### sampling setup #####
   if(missing(n.samples)){
     stop("n.samples must be specified.")
@@ -204,22 +227,30 @@ svcLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
   cand_deltasq <- lapply(cands, function(x) x[["noise_sp_ratio"]])
   cand_groups <- vc_candidate_groups(cand_phi, cand_nu)
 
-  # fits the candidate models in group g (the routine of stvcLMstack() with a
-  # spatial correlation function: no temporal coordinates, and nu in place of
-  # phi_t)
-  fit_group <- function(g){
-    idx <- cand_groups[[g]]
+  # fits the candidate models idx, sharing (phi, nu), with the routine of
+  # stvcLMstack() (no temporal coordinates, and nu in place of phi_t);
+  # sample.mode = 0L: LOO-PDs only
+  fit_group <- function(idx, do.loopd, sample.mode){
     .Call(C_stvcLMexactGrid, dd$y, dd$X, dd$X_tilde, n, p, r,
           dd$sp_coords, NULL, cor.fn, process.type,
           cand_phi[[idx[1]]], cand_nu[[idx[1]]],
           pr$beta.prior, pr$beta.Norm, pr$sigma.sq.IG,
-          unlist(cand_deltasq[idx]), n.samples, loopd, loopd.method)
+          unlist(cand_deltasq[idx]), n.samples, do.loopd, loopd.method,
+          sample.mode)
+  }
+
+  # fits the groups, returning the results in the order of cands
+  fit_groups <- function(groups, do.loopd, sample.mode, quiet = FALSE){
+    force(do.loopd)
+    force(sample.mode)
+    vc_run_groups(groups, function(g) fit_group(groups[[g]], do.loopd, sample.mode),
+                  length(cands), parallel, quiet)
   }
 
   #### main function call ####
   ptm <- proc.time()
 
-  samps <- vc_run_groups(cand_groups, fit_group, length(cands), parallel)
+  samps <- fit_groups(cand_groups, loopd, if(lazy) 0L else 1L)
 
   loopd_mat <- do.call("cbind", lapply(samps, function(x) x[["loopd"]]))
 
@@ -235,11 +266,31 @@ svcLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
   solver_used <- out$solver
   out_solver_details <- out$details
 
+  # lazy sampling: sample the models with enough weight (all, if weights are NA)
+  active <- rep(TRUE, length(cands))
+  w_sampling <- NULL
+  if(lazy){
+    sel <- lazy_active(w_hat, weight.tol)
+    active <- sel$active
+    w_sampling <- sel$weights
+    active_groups <- lapply(cand_groups, function(idx) idx[active[idx]])
+    active_groups <- active_groups[lengths(active_groups) > 0]
+    fits <- fit_groups(active_groups, 0L, 1L, quiet = TRUE)
+    for(m in which(active)){
+      samps[[m]] <- c(fits[[m]], samps[[m]]["loopd"])
+    }
+  }
+
   run.time <- proc.time() - ptm
 
   stack_out <- svc_stacking_summary(cands, cor.fn, nR, "noise_sp_ratio", w_hat)
   if(verbose){
     pretty_print_matrix(stack_out, heading = "STACKING WEIGHTS:")
+    if(lazy){
+      cat("Posterior samples drawn for ", sum(active), " of ",
+          length(cands), " candidate models (weight.tol = ",
+          format(weight.tol), ").\n\n", sep = "")
+    }
   }
 
   model_names <- paste("Model", seq_along(cands))
@@ -258,7 +309,9 @@ svcLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
                       pivot.hint = "nearly coincident locations, very small decay parameters phi, or very small noise-to-spatial variance ratios")
   }
 
-  samps <- lapply(samps, function(x) x[c("beta", "sigmaSq", "sigmaSq.z", "z")])
+  samps <- lapply(seq_along(samps), function(m){
+    if(active[m]) samps[[m]][c("beta", "sigmaSq", "sigmaSq.z", "z")] else NULL
+  })
   names(samps) <- names(loopd_list)
 
   out <- list()
@@ -280,6 +333,10 @@ svcLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
   names(out$model.params) <- model_names
   out$stacking.summary <- stack_out
   out$stacking.weights <- w_hat
+  if(lazy){
+    out$active <- active
+    out$weights.sampling <- w_sampling
+  }
   out$run.time <- run.time
   out$diagnostics <- diagnostics
 

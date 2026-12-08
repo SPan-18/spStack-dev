@@ -104,6 +104,7 @@ extern "C" {
   SEXP stvcLMexactGrid(SEXP Y_r, SEXP X_r, SEXP XTilde_r, SEXP n_r, SEXP p_r, SEXP r_r,
                        SEXP sp_coords_r, SEXP time_coords_r, SEXP corfn_r, SEXP processType_r,
                        SEXP phi_s_r, SEXP phi_t_r, SEXP betaPrior_r, SEXP betaNorm_r, SEXP sigmaSqIG_r,
-                       SEXP deltasq_r, SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r);
+                       SEXP deltasq_r, SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r,
+                       SEXP sampleMode_r);
 
 }

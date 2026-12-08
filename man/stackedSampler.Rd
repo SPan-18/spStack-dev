@@ -48,7 +48,7 @@ where \eqn{\mathcal{M} = \{M_1, \ldots, M_g\}} is the collection of candidate
 models.
 
 If the fit used lazy sampling (see the argument \code{weight.tol} of
-\code{\link[=spLMstack]{spLMstack()}}), only the sampled models are drawn from, with probabilities
+\code{\link[=spLMstack]{spLMstack()}}, \code{\link[=svcLMstack]{svcLMstack()}} and \code{\link[=stvcLMstack]{stvcLMstack()}}), only the sampled models are drawn from, with probabilities
 given by its element \code{weights.sampling}.
 }
 \examples{

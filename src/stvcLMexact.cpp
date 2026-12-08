@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <string>
 #include <cstring>
+#include <cstdio>
 #include "util.h"
 #include "psis.h"
 #include <R.h>
@@ -67,8 +68,10 @@ static void solveU(VyFactor &F, int ncol, double *B, int ldb){
 // the off-diagonal correlation range and the smallest relative Cholesky pivot of each R_k (diagnostics). The
 // process parameters of R_k are (phi_s[k], phi_t[k])
 // (phi_s, phi_t) of 'gneiting-decay' or (phi, nu) of the spatial kernels; see vcCorFull()).
+// factorize = 0 only builds R_k (enough for Vy) and sets pivR[k] = 1.
 static void stvcLM_corChol(int n, int nR, double *coords_sp, double *coords_tm, double *phi_s, double *phi_t,
-                           std::string &corfn, double *Rbuf, double *pivR, double *minCor, double *maxCor){
+                           std::string &corfn, double *Rbuf, double *pivR, double *minCor, double *maxCor,
+                           int factorize){
 
   int k, info = 0;
   const size_t nn = (size_t) n * n;
@@ -81,12 +84,21 @@ static void stvcLM_corChol(int n, int nR, double *coords_sp, double *coords_tm, 
     thetaspt[1] = phi_t[k];
     vcCorFull(n, coords_sp, coords_tm, thetaspt, corfn, Rk);
     corOffDiagRange(Rk, n, &minCor[k], &maxCor[k]);
+    if(!factorize){
+      pivR[k] = 1.0;
+      continue;
+    }
     F77_NAME(dpotrf)("L", &n, Rk, &n, &info FCONE);
     if(info != 0){
-      if(nR > 1){
-        Rf_error("c++ error: Cholesky factorization of the correlation matrix of process %i failed (info = %i); check for nearly coincident space-time locations or very small decay parameters.\n", k + 1, info);
+      char pars[96];
+      if(corfn == "gneiting-decay"){
+        std::snprintf(pars, sizeof(pars), "phi_s = %g, phi_t = %g", phi_s[k], phi_t[k]);
+      }else if(corfn == "matern"){
+        std::snprintf(pars, sizeof(pars), "phi = %g, nu = %g", phi_s[k], phi_t[k]);
+      }else{
+        std::snprintf(pars, sizeof(pars), "phi = %g", phi_s[k]);
       }
-      Rf_error("c++ error: Cholesky factorization of the correlation matrix failed (info = %i); check for nearly coincident space-time locations or very small decay parameters.\n", info);
+      Rf_error("c++ error: Cholesky factorization of the correlation matrix of process %i (%s) failed (info = %i); check for nearly coincident space-time locations or very small decay parameters.\n", k + 1, pars, info);
     }
     pivR[k] = minRelPivot(Rk, n, NULL, 1.0);
   }
@@ -96,11 +108,12 @@ static void stvcLM_corChol(int n, int nR, double *coords_sp, double *coords_tm, 
 // Fit of one candidate model (fixed correlation matrices and deltasq[0..r-1]) with optional leave-one-out predictive
 // densities ('exact' in closed form, or 'psis'). Rbuf is as returned by stvcLM_corChol and is only read, so the
 // candidate models sharing (phi_s, phi_t) use the same Rbuf. nR = 1 (shared correlation matrix and deltasq) or r.
+// sampleMode = 0 computes only the exact LOO-PDs (no posterior samples; Rbuf need not be factorized).
 static SEXP stvcLMexact_fit(double *Y, double *X, double *XTilde, int n, int p, int r, int nR,
                             double *Rbuf, double *pivR, double *minCor, double *maxCor,
                             std::string &betaPrior, double *betaMu, double *betaV,
                             double sigmaSqIGa, double sigmaSqIGb, double *deltasq,
-                            int nSamples, int loopd, std::string &loopd_method){
+                            int nSamples, int loopd, std::string &loopd_method, int sampleMode){
 
   int i, j, k, q, s, b, info, nProtect = 0;
   const char *lower = "L";
@@ -259,6 +272,23 @@ static SEXP stvcLMexact_fit(double *Y, double *X, double *XTilde, int n, int p, 
       scale = sqrt((b_i / a_i) / Q_ii);
       REAL(loopd_out_r)[i] = Rf_dt(dtemp / scale, 2.0 * a_i, 1) - log(scale);
     }
+  }
+
+  // diagnostics, one row per distinct correlation matrix: smallest relative Cholesky pivot of chol(R_k) and chol(Vy),
+  // and the off-diagonal range of R_k
+  double *diagPivot = (double *) R_alloc(nR, sizeof(double));
+  for(k = 0; k < nR; k++){
+    diagPivot[k] = fmin2(pivR[k], pivVy);
+  }
+
+  if(!sampleMode){
+    SEXP loo_r = PROTECT(Rf_allocVector(VECSXP, 1)); nProtect++;
+    SEXP looName_r = PROTECT(Rf_allocVector(STRSXP, 1)); nProtect++;
+    SET_VECTOR_ELT(loo_r, 0, loopd_out_r);         SET_STRING_ELT(looName_r, 0, Rf_mkChar("loopd"));
+    Rf_setAttrib(loo_r, R_NamesSymbol, looName_r);
+    loo_r = PROTECT(appendDiagnosticsRows(loo_r, diagPivot, minCor, maxCor, nR)); nProtect++;
+    UNPROTECT(nProtect);
+    return loo_r;
   }
 
   /*****************************************
@@ -450,12 +480,6 @@ static SEXP stvcLMexact_fit(double *Y, double *X, double *XTilde, int n, int p, 
   }
   Rf_setAttrib(result_r, R_NamesSymbol, resultName_r);
 
-  // diagnostics, one row per distinct correlation matrix: smallest relative Cholesky pivot of chol(R_k) and chol(Vy),
-  // and the off-diagonal range of R_k
-  double *diagPivot = (double *) R_alloc(nR, sizeof(double));
-  for(k = 0; k < nR; k++){
-    diagPivot[k] = fmin2(pivR[k], pivVy);
-  }
   result_r = PROTECT(appendDiagnosticsRows(result_r, diagPivot, minCor, maxCor, nR)); nProtect++;
 
   UNPROTECT(nProtect);
@@ -468,7 +492,8 @@ static SEXP stvcLMexact_fit(double *Y, double *X, double *XTilde, int n, int p, 
 static SEXP stvcLM_run(SEXP Y_r, SEXP X_r, SEXP XTilde_r, SEXP n_r, SEXP p_r, SEXP r_r,
                        SEXP sp_coords_r, SEXP time_coords_r, SEXP corfn_r, SEXP processType_r,
                        SEXP phi_s_r, SEXP phi_t_r, SEXP betaPrior_r, SEXP betaNorm_r, SEXP sigmaSqIG_r,
-                       SEXP deltasq_r, SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r, int verbose){
+                       SEXP deltasq_r, SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r,
+                       int sampleMode, int verbose){
 
   int g, q;
   const int incOne = 1;
@@ -523,6 +548,9 @@ static SEXP stvcLM_run(SEXP Y_r, SEXP X_r, SEXP XTilde_r, SEXP n_r, SEXP p_r, SE
   int nSamples = INTEGER(nSamples_r)[0];
   int loopd = INTEGER(loopd_r)[0];
   std::string loopd_method = CHAR(STRING_ELT(loopd_method_r, 0));
+  if(!sampleMode && !(loopd && loopd_method == "exact")){
+    Rf_error("c++ error: sampleMode = 0 requires exact leave-one-out predictive densities.\n");
+  }
 
   if(verbose){
     Rprintf("----------------------------------------\n");
@@ -575,7 +603,7 @@ static SEXP stvcLM_run(SEXP Y_r, SEXP X_r, SEXP XTilde_r, SEXP n_r, SEXP p_r, SE
   double *pivR = (double *) R_alloc(nR, sizeof(double));
   double *minCor = (double *) R_alloc(nR, sizeof(double));
   double *maxCor = (double *) R_alloc(nR, sizeof(double));
-  stvcLM_corChol(n, nR, coords_sp, coords_tm, phi_s, phi_t, corfn, Rbuf, pivR, minCor, maxCor);
+  stvcLM_corChol(n, nR, coords_sp, coords_tm, phi_s, phi_t, corfn, Rbuf, pivR, minCor, maxCor, sampleMode);
 
   double *deltasq = (double *) R_alloc(r, sizeof(double));
   SEXP result_r = PROTECT(Rf_allocVector(VECSXP, G));
@@ -588,7 +616,7 @@ static SEXP stvcLM_run(SEXP Y_r, SEXP X_r, SEXP XTilde_r, SEXP n_r, SEXP p_r, SE
     }
     SET_VECTOR_ELT(result_r, g, stvcLMexact_fit(Y, X, XTilde, n, p, r, nR, Rbuf, pivR, minCor, maxCor,
                                                 betaPrior, betaMu, betaV, sigmaSqIGa, sigmaSqIGb, deltasq,
-                                                nSamples, loopd, loopd_method));
+                                                nSamples, loopd, loopd_method, sampleMode));
     vmaxset(vmax);
 
     R_CheckUserInterrupt();
@@ -615,7 +643,7 @@ extern "C" {
     }
     SEXP out_r = PROTECT(stvcLM_run(Y_r, X_r, XTilde_r, n_r, p_r, r_r, sp_coords_r, time_coords_r, corfn_r,
                                     processType_r, phi_s_r, phi_t_r, betaPrior_r, betaNorm_r, sigmaSqIG_r,
-                                    deltasq_r, nSamples_r, loopd_r, loopd_method_r, INTEGER(verbose_r)[0]));
+                                    deltasq_r, nSamples_r, loopd_r, loopd_method_r, 1, INTEGER(verbose_r)[0]));
     UNPROTECT(1);
     return VECTOR_ELT(out_r, 0);
 
@@ -626,11 +654,12 @@ extern "C" {
   SEXP stvcLMexactGrid(SEXP Y_r, SEXP X_r, SEXP XTilde_r, SEXP n_r, SEXP p_r, SEXP r_r,
                        SEXP sp_coords_r, SEXP time_coords_r, SEXP corfn_r, SEXP processType_r,
                        SEXP phi_s_r, SEXP phi_t_r, SEXP betaPrior_r, SEXP betaNorm_r, SEXP sigmaSqIG_r,
-                       SEXP deltasq_r, SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r){
+                       SEXP deltasq_r, SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r,
+                       SEXP sampleMode_r){
 
     return stvcLM_run(Y_r, X_r, XTilde_r, n_r, p_r, r_r, sp_coords_r, time_coords_r, corfn_r,
                       processType_r, phi_s_r, phi_t_r, betaPrior_r, betaNorm_r, sigmaSqIG_r,
-                      deltasq_r, nSamples_r, loopd_r, loopd_method_r, 0);
+                      deltasq_r, nSamples_r, loopd_r, loopd_method_r, INTEGER(sampleMode_r)[0], 0);
 
   }
 

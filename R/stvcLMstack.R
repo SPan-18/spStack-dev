@@ -53,6 +53,14 @@
 #' supported by the \link[CVXR]{CVXR-package} package.
 #' @param verbose logical. If \code{TRUE}, prints model-specific optimal
 #' stacking weights.
+#' @param weight.tol a non-negative number, \code{1e-4} by default, that
+#' controls lazy sampling when \code{loopd.method = 'exact'}. If positive, the
+#' leave-one-out predictive densities and the stacking weights of all candidate
+#' models are found first, and posterior samples are then drawn only for the
+#' models with stacking weight at least \code{weight.tol} (the models with the
+#' largest weight are always sampled). If \code{0}, every candidate model is
+#' sampled. Ignored if \code{loopd.method = 'PSIS'}, which needs the posterior
+#' samples of every candidate model.
 #' @param ... currently no additional argument.
 #' @return An object of class \code{stvcLMstack}, which is a list including the
 #' following tags -
@@ -62,7 +70,9 @@
 #'  samples of fixed effects (\code{beta}), the noise variance
 #'  (\code{sigmaSq}), the process variances (\code{sigmaSq.z}) and the
 #'  spatial-temporal effects (\code{z}) for that model, as in
-#'  [stvcLMexact()].}
+#'  [stvcLMexact()]. With lazy sampling (see
+#'  \code{weight.tol}), the entry of a model that was not sampled is
+#'  \code{NULL}.}
 #' \item{`loopd`}{a list of length equal to total number of candidate models with
 #' each entry containing leave-one-out predictive densities under that
 #' particular model.}
@@ -75,6 +85,13 @@
 #'  containing its parameters and its optimal stacking weight, for display.}
 #' \item{`stacking.weights`}{a numeric vector of length equal to the number of
 #' candidate models storing the optimal stacking weights.}
+#' \item{`active`}{only with lazy sampling: a logical vector, \code{TRUE} for
+#' the candidate models that have posterior samples.}
+#' \item{`weights.sampling`}{only with lazy sampling: the stacking weights set
+#' to zero for the models without posterior samples and renormalized to sum to
+#' one. [stackedSampler()] uses these instead of \code{stacking.weights}. It is
+#' absent if the stacking weights could not be computed, in which case every
+#' model is sampled.}
 #' \item{`run.time`}{a \code{proc_time} object with runtime details.}
 #' \item{`diagnostics`}{a list of diagnostics. Element \code{numerical} is a
 #' data frame with one row per candidate model (per candidate model and
@@ -93,7 +110,9 @@
 #' candidate models with stacking weight above 0.05 (extreme candidates with
 #' negligible weight are expected in a stacking grid and are only counted),
 #' Pareto \eqn{k} values above the threshold for any model, and solver
-#' problems.}
+#' problems. With lazy sampling, the \code{min.pivot} of a model that was not
+#' sampled refers to the factorization of the marginal covariance of the
+#' response only.}
 #' }
 #' This object can be used to make predictions at new locations or times with
 #' [posteriorPredict()] and to sample from the stacked posterior with
@@ -164,7 +183,8 @@
 stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
                         cor.fn, process.type, priors = "flat",
                         candidate.models, n.samples, loopd.method = "exact",
-                        parallel = FALSE, solver = NULL, verbose = TRUE, ...){
+                        parallel = FALSE, solver = NULL, verbose = TRUE,
+                        weight.tol = 1e-4, ...){
 
   ##### check for unused args #####
   check_dots(...)
@@ -231,6 +251,9 @@ stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
     stop("loopd.method = '", loopd.method, "' is not a valid option; choose from c('exact', 'PSIS').")
   }
 
+  #### lazy sampling ####
+  lazy <- check_weight_tol(weight.tol, loopd.method, !missing(weight.tol))
+
   ##### sampling setup #####
   if(missing(n.samples)){
     stop("n.samples must be specified.")
@@ -249,71 +272,29 @@ stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
   cand_groups <- split(seq_along(list_candidate), factor(cand_key, levels = unique(cand_key)))
   names(cand_groups) <- NULL
 
-  # fits the candidate models in group g
-  fit_group <- function(g){
-    idx <- cand_groups[[g]]
+  # fits the candidate models idx, sharing (phi_s, phi_t); sample.mode = 0L:
+  # LOO-PDs only
+  fit_group <- function(idx, do.loopd, sample.mode){
     .Call(C_stvcLMexactGrid, dd$y, dd$X, dd$X_tilde, n, p, r,
           dd$sp_coords, dd$time_coords, cor.fn, process.type,
           cand_phi_s[[idx[1]]], cand_phi_t[[idx[1]]],
           pr$beta.prior, pr$beta.Norm, pr$sigma.sq.IG,
-          unlist(cand_deltasq[idx]), n.samples, loopd, loopd.method)
+          unlist(cand_deltasq[idx]), n.samples, do.loopd, loopd.method,
+          sample.mode)
   }
 
-  # results of the groups, put back in the order of list_candidate
-  ungroup <- function(samps_grouped){
-    samps <- vector("list", length(list_candidate))
-    for(g in seq_along(cand_groups)){
-      samps[cand_groups[[g]]] <- samps_grouped[[g]]
-    }
-    samps
+  # fits the groups, returning the results in the order of list_candidate
+  fit_groups <- function(groups, do.loopd, sample.mode, quiet = FALSE){
+    force(do.loopd)
+    force(sample.mode)
+    vc_run_groups(groups, function(g) fit_group(groups[[g]], do.loopd, sample.mode),
+                  length(list_candidate), parallel, quiet)
   }
 
   #### main function call ####
   ptm <- proc.time()
 
-  if(parallel){
-
-    # Get current plan invoked by future::plan() by the user
-    current_plan <- future::plan()
-    NWORKERS.machine <- parallel::detectCores()
-    NWORKERS.future <- future::nbrOfWorkers()
-
-    if(NWORKERS.future >= NWORKERS.machine){
-      stop(paste("error: Number of workers requested exceeds/matches machine
-                 limit. Choose a value less than or equal to",
-                 NWORKERS.machine - 1, "to avoid overcommitment of resources."))
-    }
-
-    if(rstudioapi::isAvailable()){
-      if(inherits(current_plan, "multicore")){
-        stop("\tThe 'multicore' plan is considered unstable when called from
-        RStudio. Either run the script from terminal or, switch to a
-        suitable plan, for example, 'multisession', 'cluster'. See
-        https://cran.r-project.org/web/packages/future/vignettes/future-1-overview.html
-        for details.")
-      }
-    }else{
-      if(.Platform$OS.type == "windows"){
-        if(inherits(current_plan, "multicore")){
-          stop("\t'multicore' is not supported by Windows due to OS limitations.
-            Instead, use 'multisession' or, 'cluster' plan.")
-        }
-      }
-    }
-
-    samps <- ungroup(future_lapply(seq_along(cand_groups), fit_group, future.seed = TRUE))
-
-  }else{
-
-    current_plan <- future::plan()
-    if(!inherits(current_plan, "sequential")){
-      message("Parallelization plan other than 'sequential' setup but parallel
-      is set to FALSE. Ignoring parallelization plan.")
-    }
-
-    samps <- ungroup(lapply(seq_along(cand_groups), fit_group))
-
-  }
+  samps <- fit_groups(cand_groups, loopd, if(lazy) 0L else 1L)
 
   loopd_mat <- do.call("cbind", lapply(samps, function(x) x[["loopd"]]))
 
@@ -328,6 +309,21 @@ stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
   solver_status <- out$status
   solver_used <- out$solver
   out_solver_details <- out$details
+
+  # lazy sampling: sample the models with enough weight (all, if weights are NA)
+  active <- rep(TRUE, length(list_candidate))
+  w_sampling <- NULL
+  if(lazy){
+    sel <- lazy_active(w_hat, weight.tol)
+    active <- sel$active
+    w_sampling <- sel$weights
+    active_groups <- lapply(cand_groups, function(idx) idx[active[idx]])
+    active_groups <- active_groups[lengths(active_groups) > 0]
+    fits <- fit_groups(active_groups, 0L, 1L, quiet = TRUE)
+    for(m in which(active)){
+      samps[[m]] <- c(fits[[m]], samps[[m]]["loopd"])
+    }
+  }
 
   run.time <- proc.time() - ptm
 
@@ -346,6 +342,11 @@ stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
 
   if(verbose){
     pretty_print_matrix(stack_out, heading = "STACKING WEIGHTS:")
+    if(lazy){
+      cat("Posterior samples drawn for ", sum(active), " of ",
+          length(list_candidate), " candidate models (weight.tol = ",
+          format(weight.tol), ").\n\n", sep = "")
+    }
   }
 
   loopd_list <- lapply(samps, function(x) x[["loopd"]])
@@ -363,7 +364,9 @@ stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
                       pivot.hint = "nearly coincident space-time locations, very small decay parameters phi_s, phi_t, or very small noise-to-spatial variance ratios")
   }
 
-  samps <- lapply(samps, function(x) x[c("beta", "sigmaSq", "sigmaSq.z", "z")])
+  samps <- lapply(seq_along(samps), function(m){
+    if(active[m]) samps[[m]][c("beta", "sigmaSq", "sigmaSq.z", "z")] else NULL
+  })
   names(samps) <- paste("Model", seq_along(list_candidate), sep = "")
 
   out <- list()
@@ -388,6 +391,10 @@ stvcLMstack <- function(formula, data = parent.frame(), sp_coords, time_coords,
   names(out$model.params) <- paste("Model", seq_along(list_candidate))
   out$stacking.summary <- stack_out
   out$stacking.weights <- w_hat
+  if(lazy){
+    out$active <- active
+    out$weights.sampling <- w_sampling
+  }
   out$run.time <- run.time
   out$diagnostics <- diagnostics
 

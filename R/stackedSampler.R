@@ -34,7 +34,7 @@
 #' models.
 #'
 #' If the fit used lazy sampling (see the argument \code{weight.tol} of
-#' [spLMstack()]), only the sampled models are drawn from, with probabilities
+#' [spLMstack()], [svcLMstack()] and [stvcLMstack()]), only the sampled models are drawn from, with probabilities
 #' given by its element \code{weights.sampling}.
 #' @author Soumyakanti Pan <span18@ucla.edu>,\cr
 #' Sudipto Banerjee <sudipto@ucla.edu>
