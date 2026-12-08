@@ -291,6 +291,8 @@ mod3 <- spLMstack(y_gauss ~ x1 + x2, data = dat,
 #> | Model 31 |    6|  1.75|             0.5| 0.000  |
 #> | Model 32 |    8|  1.75|             0.5| 0.000  |
 #> +----------+-----+------+----------------+--------+
+#> 
+#> Posterior samples drawn for 2 of 32 candidate models (weight.tol = 1e-04).
 ```
 
 The user can check the solver used for the stacking weights, its status,
@@ -305,7 +307,7 @@ print(mod3$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod3$run.time)
 #>    user  system elapsed 
-#>   5.409   2.014   5.353
+#>   1.238   0.009   0.632
 ```
 
 ### Analyzing samples from the stacked posterior
@@ -330,10 +332,10 @@ post_beta <- post_samps$beta
 summary_beta <- t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975))))
 rownames(summary_beta) <- mod3$X.names
 print(summary_beta)
-#>                   2.5%        50%      97.5%
-#> (Intercept)  0.1676296  1.9844450  3.8604981
-#> x1           4.8801705  4.9458360  5.0085880
-#> x2          -1.0597316 -0.9896297 -0.9127652
+#>                    2.5%        50%      97.5%
+#> (Intercept)  0.01489385  2.0729039  3.8033088
+#> x1           4.87424547  4.9450996  5.0152557
+#> x2          -1.05849160 -0.9859801 -0.9152836
 ```
 
 The response `y_gauss` was simulated using the true value
@@ -517,9 +519,9 @@ summary_beta <- t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.97
 rownames(summary_beta) <- mod1$X.names
 print(summary_beta)
 #>                   2.5%        50%      97.5%
-#> (Intercept)  0.4648574  1.8693588  3.5106584
-#> x1          -0.6892104 -0.5749415 -0.4792360
-#> x2           0.1465937  0.2263370  0.3052922
+#> (Intercept)  0.5266805  1.8594408  3.2914167
+#> x1          -0.6807395 -0.5730862 -0.4854331
+#> x2           0.1458567  0.2283388  0.3097408
 ```
 
 #### Posterior recovery of scale parameters
@@ -597,8 +599,8 @@ mod2 <- spGLMstack(y_pois ~ x1 + x2, data = dat, family = "poisson",
 #> | Model 12 |    8|  1.50|      0.50| 0.000  |
 #> | Model 13 |    2|  1.75|      0.50| 0.000  |
 #> | Model 14 |    4|  1.75|      0.50| 0.000  |
-#> | Model 15 |    6|  1.75|      0.50| 0.000  |
-#> | Model 16 |    8|  1.75|      0.50| 0.085  |
+#> | Model 15 |    6|  1.75|      0.50| 0.074  |
+#> | Model 16 |    8|  1.75|      0.50| 0.000  |
 #> | Model 17 |    2|  0.50|      0.75| 0.000  |
 #> | Model 18 |    4|  0.50|      0.75| 0.000  |
 #> | Model 19 |    6|  0.50|      0.75| 0.000  |
@@ -613,7 +615,7 @@ mod2 <- spGLMstack(y_pois ~ x1 + x2, data = dat, family = "poisson",
 #> | Model 28 |    8|  1.50|      0.75| 0.000  |
 #> | Model 29 |    2|  1.75|      0.75| 0.000  |
 #> | Model 30 |    4|  1.75|      0.75| 0.000  |
-#> | Model 31 |    6|  1.75|      0.75| 0.915  |
+#> | Model 31 |    6|  1.75|      0.75| 0.926  |
 #> | Model 32 |    8|  1.75|      0.75| 0.000  |
 #> +----------+-----+------+----------+--------+
 ```
@@ -629,7 +631,7 @@ print(mod2$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod2$run.time)
 #>    user  system elapsed 
-#>  28.413  41.357  18.222
+#>  58.948   0.046  15.532
 ```
 
 Further, we can recover the posterior samples of the scale parameters by
@@ -662,9 +664,9 @@ summary_beta <- t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.97
 rownames(summary_beta) <- mod2$X.names
 print(summary_beta)
 #>                   2.5%        50%      97.5%
-#> (Intercept) -0.1184183  1.9207219  3.8246820
-#> x1          -0.6418614 -0.5188044 -0.4271350
-#> x2           0.1252065  0.2172837  0.3130309
+#> (Intercept)  0.3765110  1.9459401  4.0781391
+#> x1          -0.6265562 -0.5213668 -0.4248742
+#> x2           0.1299537  0.2168758  0.3158597
 ```
 
 The response `y_pois` was simulated using
@@ -759,10 +761,10 @@ post_beta <- mod1$samples$beta
 summary_beta <- t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975))))
 rownames(summary_beta) <- mod1$X.names
 print(summary_beta)
-#>                   2.5%        50%     97.5%
-#> (Intercept) -2.3539324  0.3690014  2.750959
-#> x1          -0.5818462 -0.4603834 -0.341955
-#> x2           0.4061823  0.5326127  0.657267
+#>                  2.5%        50%      97.5%
+#> (Intercept) -2.290219  0.4421323  3.1069559
+#> x1          -0.570721 -0.4600917 -0.3358344
+#> x2           0.412873  0.5332158  0.6608687
 ```
 
 ### Spatial binary data
@@ -791,10 +793,10 @@ post_beta <- mod1$samples$beta
 summary_beta <- t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975))))
 rownames(summary_beta) <- mod1$X.names
 print(summary_beta)
-#>                    2.5%        50%       97.5%
-#> (Intercept) -2.27294685  0.1883535  2.90099020
-#> x1          -0.56571333 -0.3215925 -0.09382391
-#> x2          -0.03810248  0.2146429  0.46852522
+#>                    2.5%        50%      97.5%
+#> (Intercept) -2.22114418  0.2216958  2.6087718
+#> x1          -0.56257443 -0.3188363 -0.0790871
+#> x2          -0.03806861  0.2123288  0.4692590
 ```
 
 ## Spatially varying coefficients models
@@ -923,16 +925,16 @@ summary_beta <- t(apply(mod_svc1$samples$beta, 1, function(x) quantile(x, c(0.02
 rownames(summary_beta) <- mod_svc1$X.names
 print(summary_beta)
 #>                  2.5%       50%      97.5%
-#> (Intercept)  1.396123  2.160469  2.8984346
-#> x1           3.976377  5.074585  6.0823018
-#> x2          -1.088830 -1.006246 -0.9280821
+#> (Intercept)  1.430572  2.185297  2.9564715
+#> x1           3.985762  5.100232  6.2233268
+#> x2          -1.086755 -1.006603 -0.9304385
 print(quantile(mod_svc1$samples$sigmaSq, c(0.025, 0.5, 0.975)))
 #>      2.5%       50%     97.5% 
-#> 0.1843816 0.2217701 0.2733229
+#> 0.1848055 0.2211771 0.2685180
 print(t(apply(mod_svc1$samples$sigmaSq.z, 1, function(x) quantile(x, c(0.025, 0.5, 0.975)))))
 #>           2.5%       50%    97.5%
-#> [1,] 0.7375266 0.8870806 1.093292
-#> [2,] 0.7375266 0.8870806 1.093292
+#> [1,] 0.7392219 0.8847083 1.074072
+#> [2,] 0.7392219 0.8847083 1.074072
 ```
 
 ### Using predictive stacking
@@ -1050,8 +1052,8 @@ mod_svc3 <- svcGLMstack(y_svc_pois ~ x1 + x2 + (x1), data = dat,
                         n.samples = 1000, verbose = FALSE)
 mod_svc3$stacking.summary[mod_svc3$stacking.weights > 0.01, ]
 #>         phi[1] phi[2] nu[1] nu[2] boundary weight
-#> Model 3      8      4   1.5   1.5     0.50  0.483
-#> Model 8      8      4   1.5   1.5     0.75  0.517
+#> Model 3      8      4   1.5   1.5     0.50  0.373
+#> Model 8      8      4   1.5   1.5     0.75  0.627
 post_svc_pois <- stackedSampler(mod_svc3)
 ```
 
@@ -1062,9 +1064,9 @@ The true value of the fixed effects is $`\beta = (2, -0.5, 0.3)`$.
 summary_beta <- t(apply(post_svc_pois$beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975))))
 print(summary_beta)
 #>                   2.5%        50%     97.5%
-#> (Intercept)  0.6011234  2.1447684 3.6911667
-#> x1          -2.6112959 -0.5021217 1.8132130
-#> x2           0.2052388  0.3538919 0.5199399
+#> (Intercept)  0.6426645  2.1660841 3.7157083
+#> x1          -2.6425960 -0.5633771 1.7617489
+#> x2           0.2129581  0.3592136 0.5266864
 ```
 
 ``` r

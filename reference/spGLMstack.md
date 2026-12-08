@@ -276,11 +276,11 @@ post_samps <- stackedSampler(mod1)
 post_beta <- post_samps$beta
 print(t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975)))))
 #>                    2.5%        50%      97.5%
-#> (Intercept) -0.37752530  1.8993145  4.3537532
-#> x1          -0.67842387 -0.5129881 -0.4059203
-#> x2           0.07020665  0.1888277  0.3057305
+#> (Intercept) -0.31574854  1.9020115  4.3537532
+#> x1          -0.68377968 -0.5123229 -0.4045852
+#> x2           0.07020665  0.1886817  0.3057305
 
 # compare the posterior medians of the spatial effects with the truth
 cor(apply(post_samps$z, 1, median), dat$z_true)
-#> [1] 0.9831318
+#> [1] 0.9832298
 ```

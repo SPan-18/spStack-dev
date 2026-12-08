@@ -247,5 +247,5 @@ mod1 <- svcGLMexact(y_svc_pois ~ x1 + x2 + (x1), data = dat,
 n <- nrow(dat)
 z_hat <- apply(mod1$samples$z, 1, median)
 cor(z_hat[n + 1:n], dat$z_true)
-#> [1] 0.8783756
+#> [1] 0.8684438
 ```

@@ -116,6 +116,8 @@ mod1 <- spLMstack(y_gauss ~ x1 + x2, data = dat,
 #> | Model 9 |    6|  1.75|             0.1| 0      |
 #> +---------+-----+------+----------------+--------+
 #> 
+#> Posterior samples drawn for 1 of 9 candidate models (weight.tol = 1e-04).
+#> 
 
 loopd_mat <- do.call('cbind', mod1$loopd)
 w_hat <- get_stacking_weights(loopd_mat)
@@ -125,16 +127,17 @@ w_hat <- get_stacking_weights(loopd_mat)
 #> Requested solver: DEFAULT (CLARABEL -> ECOS -> SCS)
 #> Solver search order: CLARABEL -> SCS
 #> --------------------------------------------------
-#> ────────────────────────────────── CVXR v1.9.2 ─────────────────────────────────
+#> ────────────────────────────────── CVXR v1.9.4 ─────────────────────────────────
 #> ℹ Problem: 1 variable, 2 constraints (DCP)
+#> ℹ Your problem is compiled with the CPP canonicalization backend.
 #> ℹ Compilation: "CLARABEL" via CVXR::FlipObjective -> CVXR::Dcp2Cone -> CVXR::CvxAttr2Constr -> CVXR::ConeMatrixStuffing -> CVXR::Clarabel_Solver
-#> ℹ Compile time: 0.273s
+#> ℹ Compile time: 0.155s
 #> ─────────────────────────────── Numerical solver ───────────────────────────────
 #> ──────────────────────────────────── Summary ───────────────────────────────────
 #> ✔ Status: optimal
-#> ✔ Optimal value: -68.4263
-#> ℹ Compile time: 0.273s
-#> ℹ Solver time: 0.055s
+#> ✔ Optimal value: -16.7879
+#> ℹ Compile time: 0.155s
+#> ℹ Solver time: 0.051s
 print(round(w_hat$weights, 4))
 #> [1] 0 0 0 0 0 0 0 1 0
 print(w_hat$solver)

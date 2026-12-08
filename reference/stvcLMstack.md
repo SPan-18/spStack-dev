@@ -281,7 +281,7 @@ mod1 <- stvcLMstack(y_gauss ~ x1 + x2 + (x1), data = dat,
 post_samps <- stackedSampler(mod1)
 n <- nrow(dat)
 cor(apply(post_samps$z[1:n, ], 1, median), dat$z1_true)
-#> [1] 0.9084215
+#> [1] 0.9076938
 
 # independent processes (r = 2): vector-valued candidates via list()
 mod.list2 <- candidateModels(list(phi_s = list(c(2, 2), c(3, 3)),

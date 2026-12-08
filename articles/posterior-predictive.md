@@ -102,6 +102,8 @@ mod1 <- spLMstack(y_gauss ~ x1 + x2, data = dat_train,
     ## | Model 31 |    6|  1.75|             0.5| 0.000  |
     ## | Model 32 |    8|  1.75|             0.5| 0.000  |
     ## +----------+-----+------+----------------+--------+
+    ## 
+    ## Posterior samples drawn for 2 of 32 candidate models (weight.tol = 1e-04).
 
 Define the new coordinates, run
 [`posteriorPredict()`](https://span-18.github.io/spStack-dev/reference/posteriorPredict.md),
@@ -176,44 +178,54 @@ mod1 <- spGLMstack(y_pois ~ x1 + x2, data = dat_train, family = "poisson",
                    verbose = TRUE)
 ```
 
+    ## Warning: Solution may be inaccurate. Try another solver, adjusting the solver settings,
+    ## or solve with `verbose = TRUE` for more information.
+
     ## 
     ## STACKING WEIGHTS:
     ## 
     ##            | phi | nu   | boundary | weight |
     ## +----------+-----+------+----------+--------+
-    ## | Model 1  |    2|  0.50|      0.50| 0.000  |
-    ## | Model 2  |    4|  0.50|      0.50| 0.000  |
-    ## | Model 3  |    6|  0.50|      0.50| 0.000  |
-    ## | Model 4  |    8|  0.50|      0.50| 0.000  |
-    ## | Model 5  |    2|  1.00|      0.50| 0.000  |
-    ## | Model 6  |    4|  1.00|      0.50| 0.000  |
-    ## | Model 7  |    6|  1.00|      0.50| 0.000  |
-    ## | Model 8  |    8|  1.00|      0.50| 0.000  |
-    ## | Model 9  |    2|  1.50|      0.50| 0.000  |
-    ## | Model 10 |    4|  1.50|      0.50| 0.000  |
-    ## | Model 11 |    6|  1.50|      0.50| 0.000  |
-    ## | Model 12 |    8|  1.50|      0.50| 0.000  |
-    ## | Model 13 |    2|  1.75|      0.50| 0.000  |
-    ## | Model 14 |    4|  1.75|      0.50| 0.000  |
-    ## | Model 15 |    6|  1.75|      0.50| 0.000  |
-    ## | Model 16 |    8|  1.75|      0.50| 0.056  |
-    ## | Model 17 |    2|  0.50|      0.75| 0.000  |
-    ## | Model 18 |    4|  0.50|      0.75| 0.000  |
-    ## | Model 19 |    6|  0.50|      0.75| 0.000  |
-    ## | Model 20 |    8|  0.50|      0.75| 0.000  |
-    ## | Model 21 |    2|  1.00|      0.75| 0.000  |
-    ## | Model 22 |    4|  1.00|      0.75| 0.000  |
-    ## | Model 23 |    6|  1.00|      0.75| 0.000  |
-    ## | Model 24 |    8|  1.00|      0.75| 0.000  |
-    ## | Model 25 |    2|  1.50|      0.75| 0.000  |
-    ## | Model 26 |    4|  1.50|      0.75| 0.000  |
-    ## | Model 27 |    6|  1.50|      0.75| 0.000  |
-    ## | Model 28 |    8|  1.50|      0.75| 0.000  |
-    ## | Model 29 |    2|  1.75|      0.75| 0.000  |
-    ## | Model 30 |    4|  1.75|      0.75| 0.000  |
-    ## | Model 31 |    6|  1.75|      0.75| 0.944  |
-    ## | Model 32 |    8|  1.75|      0.75| 0.000  |
+    ## | Model 1  |    2|  0.50|      0.50| 0      |
+    ## | Model 2  |    4|  0.50|      0.50| 0      |
+    ## | Model 3  |    6|  0.50|      0.50| 0      |
+    ## | Model 4  |    8|  0.50|      0.50| 0      |
+    ## | Model 5  |    2|  1.00|      0.50| 0      |
+    ## | Model 6  |    4|  1.00|      0.50| 0      |
+    ## | Model 7  |    6|  1.00|      0.50| 0      |
+    ## | Model 8  |    8|  1.00|      0.50| 0      |
+    ## | Model 9  |    2|  1.50|      0.50| 0      |
+    ## | Model 10 |    4|  1.50|      0.50| 0      |
+    ## | Model 11 |    6|  1.50|      0.50| 0      |
+    ## | Model 12 |    8|  1.50|      0.50| 0      |
+    ## | Model 13 |    2|  1.75|      0.50| 0      |
+    ## | Model 14 |    4|  1.75|      0.50| 0      |
+    ## | Model 15 |    6|  1.75|      0.50| 0      |
+    ## | Model 16 |    8|  1.75|      0.50| 0      |
+    ## | Model 17 |    2|  0.50|      0.75| 0      |
+    ## | Model 18 |    4|  0.50|      0.75| 0      |
+    ## | Model 19 |    6|  0.50|      0.75| 0      |
+    ## | Model 20 |    8|  0.50|      0.75| 0      |
+    ## | Model 21 |    2|  1.00|      0.75| 0      |
+    ## | Model 22 |    4|  1.00|      0.75| 0      |
+    ## | Model 23 |    6|  1.00|      0.75| 0      |
+    ## | Model 24 |    8|  1.00|      0.75| 0      |
+    ## | Model 25 |    2|  1.50|      0.75| 0      |
+    ## | Model 26 |    4|  1.50|      0.75| 0      |
+    ## | Model 27 |    6|  1.50|      0.75| 0      |
+    ## | Model 28 |    8|  1.50|      0.75| 0      |
+    ## | Model 29 |    2|  1.75|      0.75| 0      |
+    ## | Model 30 |    4|  1.75|      0.75| 0      |
+    ## | Model 31 |    6|  1.75|      0.75| 1      |
+    ## | Model 32 |    8|  1.75|      0.75| 0      |
     ## +----------+-----+------+----------+--------+
+    ## 
+    ## ----------------------------------------
+    ##  Diagnostics
+    ## ----------------------------------------
+    ## Stacking weights:
+    ##   - solver CVXR:CLARABEL returned status 'optimal_inaccurate'.
+    ## ----------------------------------------
 
 Define the new coordinates, run
 [`posteriorPredict()`](https://span-18.github.io/spStack-dev/reference/posteriorPredict.md),

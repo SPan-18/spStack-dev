@@ -65,7 +65,10 @@ entry with the tag `samples` is updated and will include samples from
 the posterior predictive distribution of the latent process, the mean,
 and the response at the new locations or times. An entry with the tag
 `prediction` is added and contains the new coordinates and covariates,
-and whether the joint posterior predictive samples were requested.
+and whether the joint posterior predictive samples were requested. For
+an `spLMstack` object fit with lazy sampling (see its argument
+`weight.tol`), predictions are made only for the candidate models that
+have posterior samples.
 
 ## See also
 
@@ -135,6 +138,8 @@ mod1 <- spLMstack(y_gauss ~ x1 + x2, data = dat_train,
 #> | Model 18 |    6|  1.75|            0.25| 0.811  |
 #> +----------+-----+------+----------------+--------+
 #> 
+#> Posterior samples drawn for 2 of 18 candidate models (weight.tol = 1e-04).
+#> 
 
 # prepare new coordinates and covariates for prediction
 sp_pred <- as.matrix(dat_pred[, c("s1", "s2")])
@@ -150,5 +155,5 @@ post_samps <- stackedSampler(mod.pred)
 # compare the predicted spatial effects with the truth
 z_pred <- apply(post_samps$z.pred, 1, median)
 cor(z_pred, dat_pred$z_true)
-#> [1] 0.9977931
+#> [1] 0.9977794
 ```

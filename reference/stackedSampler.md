@@ -62,6 +62,11 @@ proceed from the *stacked* posterior, \$\$ \tilde{p}(\cdot \mid y) =
 \\\mathcal{M} = \\M_1, \ldots, M_g\\\\ is the collection of candidate
 models.
 
+If the fit used lazy sampling (see the argument `weight.tol` of
+[`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md)),
+only the sampled models are drawn from, with probabilities given by its
+element `weights.sampling`.
+
 ## See also
 
 [`spLMstack()`](https://span-18.github.io/spStack-dev/reference/spLMstack.md),
@@ -108,19 +113,21 @@ mod1 <- spLMstack(y_gauss ~ x1 + x2, data = dat,
 #> | Model 9 |    6|  1.75|             0.1| 0      |
 #> +---------+-----+------+----------------+--------+
 #> 
+#> Posterior samples drawn for 1 of 9 candidate models (weight.tol = 1e-04).
+#> 
 print(mod1$diagnostics$solver$used)
 #> [1] "CVXR:CLARABEL"
 print(mod1$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod1$run.time)
 #>    user  system elapsed 
-#>   0.158   0.326   0.122 
+#>   0.040   0.000   0.028 
 
 post_samps <- stackedSampler(mod1)
 post_beta <- post_samps$beta
 print(t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975)))))
 #>                   2.5%       50%      97.5%
-#> (Intercept)  0.4462668  2.009989  3.6174445
-#> x1           4.8140231  4.910563  4.9956319
-#> x2          -1.1072606 -1.005054 -0.9071391
+#> (Intercept)  0.3332542  1.985130  3.7620710
+#> x1           4.8251824  4.909284  5.0005015
+#> x2          -1.1021335 -1.008064 -0.9040943
 ```

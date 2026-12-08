@@ -232,12 +232,12 @@ mod1 <- spLMexact(y_gauss ~ x1 + x2, data = dat,
 
 post_beta <- mod1$samples$beta
 print(t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975)))))
-#>            2.5%        50%      97.5%
-#> [1,]  0.6249059  2.0447132  3.5179810
-#> [2,]  4.8306061  4.9107799  5.0054925
-#> [3,] -1.0901688 -0.9962345 -0.9041027
+#>            2.5%       50%      97.5%
+#> [1,]  0.6326074  2.094686  3.5413528
+#> [2,]  4.8334521  4.914238  5.0042936
+#> [3,] -1.0976869 -1.000351 -0.9215367
 
 # compare the posterior medians of the spatial effects with the truth
 cor(apply(mod1$samples$z, 1, median), dat$z_true)
-#> [1] 0.9676604
+#> [1] 0.9642176
 ```

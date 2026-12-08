@@ -237,7 +237,7 @@ mod1 <- svcLMexact(y_svc ~ x1 + x2 + (x1), data = dat,
 n <- nrow(dat)
 z_hat <- apply(mod1$samples$z, 1, median)
 cor(z_hat[1:n], dat$z2_true)
-#> [1] 0.9514149
+#> [1] 0.9505015
 cor(z_hat[n + 1:n], dat$z_true)
-#> [1] 0.9692254
+#> [1] 0.9685615
 ```

@@ -260,5 +260,5 @@ mod1 <- svcLMstack(y_svc ~ x1 + x2 + (x1), data = dat,
 post_samps <- stackedSampler(mod1)
 n <- nrow(dat)
 cor(apply(post_samps$z[n + 1:n, ], 1, median), dat$z_true)
-#> [1] 0.9706991
+#> [1] 0.9704609
 ```

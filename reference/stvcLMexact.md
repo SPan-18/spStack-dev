@@ -252,5 +252,5 @@ mod1 <- stvcLMexact(y_gauss ~ x1 + x2 + (x1), data = dat,
 n <- nrow(dat)
 z_hat <- apply(mod1$samples$z, 1, median)
 cor(z_hat[1:n], dat$z1_true)
-#> [1] 0.8975609
+#> [1] 0.8970864
 ```

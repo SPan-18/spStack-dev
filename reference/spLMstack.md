@@ -21,6 +21,7 @@ spLMstack(
   parallel = FALSE,
   solver = NULL,
   verbose = TRUE,
+  weight.tol = 1e-04,
   ...
 )
 ```
@@ -101,6 +102,17 @@ spLMstack(
 
   logical. If `TRUE`, prints model-specific optimal stacking weights.
 
+- weight.tol:
+
+  a non-negative number, `1e-4` by default, that controls lazy sampling
+  when `loopd.method = 'exact'`. If positive, the leave-one-out
+  predictive densities and the stacking weights of all candidate models
+  are found first, and posterior samples are then drawn only for the
+  models with stacking weight at least `weight.tol` (the models with the
+  largest weight are always sampled). If `0`, every candidate model is
+  sampled. Ignored if `loopd.method = 'PSIS'`, which needs the posterior
+  samples of every candidate model.
+
 - ...:
 
   currently no additional argument.
@@ -116,7 +128,8 @@ tags -
   entry corresponding to a list of length 4, containing posterior
   samples of fixed effects (`beta`), measurement error variance
   (`sigmaSq`), spatial variance (`sigmaSq.z`), and spatial effects (`z`)
-  for that model.
+  for that model. With lazy sampling (see `weight.tol`), the entry of a
+  model that was not sampled is `NULL`.
 
 - `loopd`:
 
@@ -144,6 +157,19 @@ tags -
   a numeric vector of length equal to the number of candidate models
   storing the optimal stacking weights.
 
+- `active`:
+
+  only with lazy sampling: a logical vector, `TRUE` for the candidate
+  models that have posterior samples.
+
+- `weights.sampling`:
+
+  only with lazy sampling: the stacking weights set to zero for the
+  models without posterior samples and renormalized to sum to one.
+  [`stackedSampler()`](https://span-18.github.io/spStack-dev/reference/stackedSampler.md)
+  uses these instead of `stacking.weights`. It is absent if the stacking
+  weights could not be computed, in which case every model is sampled.
+
 - `run.time`:
 
   a `proc_time` object with runtime details.
@@ -158,14 +184,17 @@ tags -
   locations; values of `min.cor` above 0.95 suggest an effective range
   far exceeding the extent of the data, values of `max.cor` below 0.05
   nearly uncorrelated locations), obtained from quantities the fits
-  compute anyway. If `loopd.method = 'PSIS'`, element `pareto` is a list
-  with the Pareto \\k\\ diagnostic values of each candidate model (`k`),
-  the threshold above which they are unreliable (`threshold`) and the
-  number of values above it for each model (`n.high`). Element `solver`
-  describes the optimization for the stacking weights: the solver used
-  (`used`) and its status (`status`), the installed and requested
-  solvers, the search order, the attempts with their status, and whether
-  the fallback
+  compute anyway. With lazy sampling, the `min.pivot` of a model that
+  was not sampled refers to the factorization of the marginal covariance
+  matrix of \\y\\ only, as the posterior covariance of \\z\\ is not
+  factorized for it. If `loopd.method = 'PSIS'`, element `pareto` is a
+  list with the Pareto \\k\\ diagnostic values of each candidate model
+  (`k`), the threshold above which they are unreliable (`threshold`) and
+  the number of values above it for each model (`n.high`). Element
+  `solver` describes the optimization for the stacking weights: the
+  solver used (`used`) and its status (`status`), the installed and
+  requested solvers, the search order, the attempts with their status,
+  and whether the fallback
   [`loo::stacking_weights()`](https://mc-stan.org/loo/reference/loo_model_weights.html)
   was used. If `verbose = TRUE`, a "Diagnostics" section is printed if
   there is an issue: numerical flags of candidate models with stacking
@@ -192,6 +221,11 @@ problem \$\$ \begin{aligned} \max\_{w_1, \ldots, w_G}& \\ \frac{1}{n}
 \text{subject to} & \quad w_g \geq 0, \sum\_{g = 1}^G w_g = 1
 \end{aligned} \$\$ to find the optimal stacking weights \\\hat{w}\_1,
 \ldots, \hat{w}\_G\\.
+
+The exact leave-one-out predictive densities are available in closed
+form and do not require posterior samples. With `weight.tol > 0`, the
+sampling is therefore deferred until the weights are known, which saves
+time and memory when many candidate models receive negligible weight.
 
 ## References
 
@@ -258,16 +292,18 @@ mod1 <- spLMstack(y_gauss ~ x1 + x2, data = dat,
 #> | Model 18 |    6|  1.75|            0.25| 0.811  |
 #> +----------+-----+------+----------------+--------+
 #> 
+#> Posterior samples drawn for 2 of 18 candidate models (weight.tol = 1e-04).
+#> 
 
 post_samps <- stackedSampler(mod1)
 post_beta <- post_samps$beta
 print(t(apply(post_beta, 1, function(x) quantile(x, c(0.025, 0.5, 0.975)))))
-#>                   2.5%       50%      97.5%
-#> (Intercept)  0.9676843  2.022228  3.0711551
-#> x1           4.8147586  4.912469  4.9982113
-#> x2          -1.1026691 -1.010358 -0.9012183
+#>                  2.5%       50%      97.5%
+#> (Intercept)  1.002248  2.039085  3.1037840
+#> x1           4.819067  4.906250  5.0070360
+#> x2          -1.106522 -1.005787 -0.9073473
 
 # compare the posterior medians of the spatial effects with the truth
 cor(apply(post_samps$z, 1, median), dat$z_true)
-#> [1] 0.9654177
+#> [1] 0.9666836
 ```
