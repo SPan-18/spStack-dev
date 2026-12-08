@@ -1,5 +1,6 @@
 #define USE_FC_LEN_T
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include "util.h"
 #include "MatrixAlgos.h"
@@ -18,10 +19,12 @@
 // Fit of one candidate model (fixed phi, nu and deltasq) with optional leave-one-out predictive
 // densities. On entry, the lower triangle of the n x n buffer cholVy holds the spatial correlation
 // matrix R; the buffer is overwritten. The prior arguments are not modified.
+// sampleMode = 0 computes only the exact LOO-PDs (no posterior samples).
 static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
                              std::string &betaPrior, double *betaMu, double *betaV0,
                              double sigmaSqIGa, double sigmaSqIGb, double deltasq,
-                             int nSamples, int loopd, std::string &loopd_method){
+                             int nSamples, int loopd, std::string &loopd_method,
+                             double phi, double nu, int sampleMode){
 
   /*****************************************
    Common variables
@@ -42,6 +45,18 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
 
   const char *exact_str = "exact";
   const char *psis_str = "psis";
+
+  if(!sampleMode && !(loopd && loopd_method == exact_str)){
+    Rf_error("c++ error: sampleMode = 0 requires exact leave-one-out predictive densities.\n");
+  }
+
+  // name of the model, for error messages
+  char modelDesc[128];
+  if(nu > 0.0){
+    snprintf(modelDesc, sizeof(modelDesc), "phi = %g, nu = %g, noise_sp_ratio = %g", phi, nu, deltasq);
+  }else{
+    snprintf(modelDesc, sizeof(modelDesc), "phi = %g, noise_sp_ratio = %g", phi, deltasq);
+  }
 
   // working copy of the prior covariance of beta (rescaled below)
   double *betaV = NULL;
@@ -93,7 +108,7 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
   double *looQr = NULL;                                                            // Q*r = inv(Vy)*(Y-X*betahat), exact LOO only
 
   // diagnostics: correlations of the farthest-apart and the closest locations, and below the smallest relative
-  // Cholesky pivot of the two n x n factorizations (no extra factorization)
+  // Cholesky pivot of the n x n factorizations (no extra factorization)
   double diagMinCor = 0.0, diagMaxCor = 0.0, diagPivot = 0.0;
   corOffDiagRange(cholVy, n, &diagMinCor, &diagMaxCor);
 
@@ -104,7 +119,7 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
 
   // chol(Vy)
   F77_NAME(dpotrf)(lower, &n, cholVy, &n, &info FCONE);
-  if(info != 0){Rf_error("c++ error: Cholesky factorization of Vy = R + deltasq*I failed (info = %i).\n", info);}
+  if(info != 0){Rf_error("c++ error: Cholesky factorization of Vy = R + deltasq*I failed (info = %i) for the model with %s.\n", info, modelDesc);}
   diagPivot = minRelPivot(cholVy, n, NULL, 1.0 + deltasq);                                  // diag(Vy) = 1 + deltasq
 
   // find cholinv(Vy)*Y
@@ -178,12 +193,41 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
     Rf_error("c++ error: posterior scale of sigmaSq is not positive (sse = %g).\n", sse);
   }
 
-  // inv(Vy) from chol(Vy), in place (lower triangle only)
-  F77_NAME(dpotri)(lower, &n, cholVy, &n, &info FCONE);                                                       // cholVy = inv(Vy)
-  if(info != 0){
-    R_chk_free(tmp_np);
-    if(loopd_exact){ R_chk_free(looQr); }
-    Rf_error("c++ error: inversion of Vy failed (info = %i).\n", info);
+  double *diagVyInv = NULL;
+  if(loopd_exact){
+    diagVyInv = (double *) R_alloc(n, sizeof(double)); zeros(diagVyInv, n);
+  }
+
+  if(sampleMode){
+
+    // inv(Vy) from chol(Vy), in place (lower triangle only)
+    F77_NAME(dpotri)(lower, &n, cholVy, &n, &info FCONE);                                                     // cholVy = inv(Vy)
+    if(info != 0){
+      R_chk_free(tmp_np);
+      if(loopd_exact){ R_chk_free(looQr); }
+      Rf_error("c++ error: inversion of Vy failed (info = %i) for the model with %s.\n", info, modelDesc);
+    }
+    if(loopd_exact){
+      for(i = 0; i < n; i++){
+        diagVyInv[i] = cholVy[(size_t) i * n + i];
+      }
+    }
+
+  }else{
+
+    // inv(Vy)_ii is the squared norm of column i of inv(L), Vy = L*t(L)
+    F77_NAME(dtrtri)(lower, nUnit, &n, cholVy, &n, &info FCONE FCONE);                                        // cholVy = cholinv(Vy)
+    if(info != 0){
+      R_chk_free(tmp_np);
+      R_chk_free(looQr);
+      Rf_error("c++ error: inversion of the Cholesky factor of Vy failed (info = %i) for the model with %s.\n", info, modelDesc);
+    }
+    for(i = 0; i < n; i++){
+      int len = n - i;
+      double *col_i = &cholVy[(size_t) i * n + i];                                                            // inv(L)[i:n, i]
+      diagVyInv[i] = F77_CALL(ddot)(&len, col_i, &incOne, col_i, &incOne);
+    }
+
   }
 
   /*****************************************
@@ -203,7 +247,7 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
     double Q_ii = 0.0, b_i = 0.0, scale = 0.0;
 
     for(i = 0; i < n; i++){
-      Q_ii = cholVy[i*n + i];                                                                                 // Q_ii = inv(Vy)_ii
+      Q_ii = diagVyInv[i];                                                                                    // Q_ii = inv(Vy)_ii
       for(j = 0; j < p; j++){
         Q_ii -= tmp_np[j*n + i] * tmp_np[j*n + i];                                                            // Q_ii = inv(Vy)_ii - t(w_i)*B*w_i
       }
@@ -221,6 +265,18 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
   // deallocate tmp_np
   R_chk_free(tmp_np);
 
+  // return the LOO-PDs only
+  if(!sampleMode){
+    SEXP loo_result_r = PROTECT(Rf_allocVector(VECSXP, 1)); nProtect++;
+    SEXP loo_resultName_r = PROTECT(Rf_allocVector(STRSXP, 1)); nProtect++;
+    SET_VECTOR_ELT(loo_result_r, 0, loopd_out_r);
+    SET_STRING_ELT(loo_resultName_r, 0, Rf_mkChar("loopd"));
+    Rf_namesgets(loo_result_r, loo_resultName_r);
+    loo_result_r = PROTECT(appendDiagnostics(loo_result_r, diagPivot, diagMinCor, diagMaxCor)); nProtect++;
+    UNPROTECT(nProtect);
+    return loo_result_r;
+  }
+
   /*****************************************
    Set-up for sampling spatial random effects
    *****************************************/
@@ -236,7 +292,7 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
   double *diagM = (double *) R_alloc(n, sizeof(double));
   F77_NAME(dcopy)(&n, cholVy, &nPlusOne, diagM, &incOne);                                                     // diag(inv(Vy)*R)
   F77_NAME(dpotrf)(lower, &n, cholVy, &n, &info FCONE);                                                       // cholVy = chol(inv(Vy)*R)
-  if(info != 0){Rf_error("c++ error: Cholesky factorization of the posterior covariance of z failed (info = %i); the spatial correlation matrix is numerically singular.\n", info);}
+  if(info != 0){Rf_error("c++ error: Cholesky factorization of the posterior covariance of z failed (info = %i) for the model with %s; the spatial correlation matrix is numerically singular.\n", info, modelDesc);}
   diagPivot = fmin2(diagPivot, minRelPivot(cholVy, n, diagM, 1.0));
 
   // posterior parameters of sigmaSq
@@ -432,7 +488,7 @@ extern "C" {
                     SEXP betaPrior_r, SEXP betaNorm_r, SEXP sigmaSqIG_r,
                     SEXP phi_r, SEXP nu_r, SEXP deltasq_r, SEXP corfn_r,
                     SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r,
-                    SEXP verbose_r){
+                    SEXP sampleMode_r, SEXP verbose_r){
 
     const int incOne = 1;
 
@@ -479,6 +535,7 @@ extern "C" {
     std::string loopd_method = CHAR(STRING_ELT(loopd_method_r, 0));
 
     int nSamples = INTEGER(nSamples_r)[0];
+    int sampleMode = INTEGER(sampleMode_r)[0];
     int verbose = INTEGER(verbose_r)[0];
 
     // print set-up if verbose TRUE
@@ -537,7 +594,8 @@ extern "C" {
     spCorFull2(n, 2, coords, thetasp, corfn, cholVy);
 
     return spLMexactLOO_fit(Y, X, n, p, cholVy, betaPrior, betaMu, betaV,
-                            sigmaSqIGa, sigmaSqIGb, deltasq, nSamples, loopd, loopd_method);
+                            sigmaSqIGa, sigmaSqIGb, deltasq, nSamples, loopd, loopd_method,
+                            phi, nu, sampleMode);
 
   }
 
@@ -549,7 +607,8 @@ extern "C" {
   SEXP spLMexactLOOgrid(SEXP Y_r, SEXP X_r, SEXP p_r, SEXP n_r, SEXP coords_r,
                         SEXP betaPrior_r, SEXP betaNorm_r, SEXP sigmaSqIG_r,
                         SEXP phi_r, SEXP nu_r, SEXP deltasq_r, SEXP corfn_r,
-                        SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r){
+                        SEXP nSamples_r, SEXP loopd_r, SEXP loopd_method_r,
+                        SEXP sampleMode_r){
 
     int j, k, len;
     size_t offset = 0;
@@ -590,6 +649,7 @@ extern "C" {
     int nSamples = INTEGER(nSamples_r)[0];
     int loopd = INTEGER(loopd_r)[0];
     std::string loopd_method = CHAR(STRING_ELT(loopd_method_r, 0));
+    int sampleMode = INTEGER(sampleMode_r)[0];
 
     // correlation matrix R, built once
     double *cholVy = (double *) R_alloc(nn, sizeof(double)); zeros(cholVy, nn);      // n x n working buffer
@@ -620,7 +680,7 @@ extern "C" {
 
       SET_VECTOR_ELT(result_r, k, spLMexactLOO_fit(Y, X, n, p, cholVy, betaPrior, betaMu, betaV,
                                                    sigmaSqIGa, sigmaSqIGb, deltasq[k], nSamples,
-                                                   loopd, loopd_method));
+                                                   loopd, loopd_method, phi, nu, sampleMode));
       vmaxset(vmax);
 
       R_CheckUserInterrupt();

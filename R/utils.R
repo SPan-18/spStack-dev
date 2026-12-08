@@ -161,7 +161,8 @@ pretty_print_matrix <- function(mat, heading = NULL){
   }
 
   # Apply formatting to each column
-  formatted_mat <- apply(mat, 2, format_column)
+  # matrix() keeps the dimensions when mat has one row
+  formatted_mat <- matrix(apply(mat, 2, format_column), nrow = nrow(mat))
 
   # Determine the width for each column
   col_widths <- apply(formatted_mat, 2, function(col) max(nchar(col)))

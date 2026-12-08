@@ -16,6 +16,7 @@ spLMstack(
   parallel = FALSE,
   solver = NULL,
   verbose = TRUE,
+  weight.tol = 1e-04,
   ...
 )
 }
@@ -69,6 +70,15 @@ supported by the \link[CVXR]{CVXR-package} package.}
 \item{verbose}{logical. If \code{TRUE}, prints model-specific optimal
 stacking weights.}
 
+\item{weight.tol}{a non-negative number, \code{1e-4} by default, that
+controls lazy sampling when \code{loopd.method = 'exact'}. If positive,
+the leave-one-out predictive densities and the stacking weights of all
+candidate models are found first, and posterior samples are then drawn only
+for the models with stacking weight at least \code{weight.tol} (the models
+with the largest weight are always sampled). If \code{0}, every candidate
+model is sampled. Ignored if \code{loopd.method = 'PSIS'}, which needs the
+posterior samples of every candidate model.}
+
 \item{...}{currently no additional argument.}
 }
 \value{
@@ -79,7 +89,8 @@ following tags -
 with each entry corresponding to a list of length 4, containing posterior
 samples of fixed effects (\code{beta}), measurement error variance
 (\code{sigmaSq}), spatial variance (\code{sigmaSq.z}), and spatial effects
-(\code{z}) for that model.}
+(\code{z}) for that model. With lazy sampling (see \code{weight.tol}),
+the entry of a model that was not sampled is \code{NULL}.}
 \item{\code{loopd}}{a list of length equal to total number of candidate models with
 each entry containing leave-one-out predictive densities under that
 particular model.}
@@ -91,6 +102,13 @@ exponential correlation function) and \code{noise_sp_ratio} (noise-to-spatial va
 containing its parameters and its optimal stacking weight, for display.}
 \item{\code{stacking.weights}}{a numeric vector of length equal to the number of
 candidate models storing the optimal stacking weights.}
+\item{\code{active}}{only with lazy sampling: a logical vector, \code{TRUE} for
+the candidate models that have posterior samples.}
+\item{\code{weights.sampling}}{only with lazy sampling: the stacking weights set
+to zero for the models without posterior samples and renormalized to sum to
+one. \code{\link[=stackedSampler]{stackedSampler()}} uses these instead of \code{stacking.weights}. It
+is absent if the stacking weights could not be computed, in which case every
+model is sampled.}
 \item{\code{run.time}}{a \code{proc_time} object with runtime details.}
 \item{\code{diagnostics}}{a list of diagnostics. Element \code{numerical} is a
 data frame with one row per candidate model and columns \code{min.pivot}
@@ -100,7 +118,10 @@ matrix), \code{min.cor} and \code{max.cor} (the correlations of the two
 farthest-apart and of the two closest locations; values of \code{min.cor}
 above 0.95 suggest an effective range far exceeding the extent of the data,
 values of \code{max.cor} below 0.05 nearly uncorrelated locations),
-obtained from quantities the fits compute anyway. If
+obtained from quantities the fits compute anyway. With lazy sampling, the
+\code{min.pivot} of a model that was not sampled refers to the
+factorization of the marginal covariance matrix of \eqn{y} only, as the
+posterior covariance of \eqn{z} is not factorized for it. If
 \code{loopd.method = 'PSIS'}, element \code{pareto} is a list with the
 Pareto \eqn{k} diagnostic values of each candidate model (\code{k}), the
 threshold above which they are unreliable (\code{threshold}) and the
@@ -143,6 +164,11 @@ solve the optimization problem
  \end{aligned}
  }
 to find the optimal stacking weights \eqn{\hat{w}_1, \ldots, \hat{w}_G}.
+
+The exact leave-one-out predictive densities are available in closed form and
+do not require posterior samples. With \code{weight.tol > 0}, the sampling
+is therefore deferred until the weights are known, which saves time and
+memory when many candidate models receive negligible weight.
 }
 \examples{
 set.seed(1234)

@@ -357,7 +357,7 @@ spLMexact <- function(formula, data = parent.frame(), coords, cor.fn,
   if(loopd){
     samps <- .Call(C_spLMexactLOO, y, X, p, n, coords, beta.prior, beta.Norm,
                    sigma.sq.IG, phi, nu, deltasq, cor.fn, n.samples, loopd,
-                   loopd.method, verbose)
+                   loopd.method, 1L, verbose)
   }else{
     samps <- .Call(C_spLMexact, y, X, p, n, coords, beta.prior, beta.Norm,
                    sigma.sq.IG, phi, nu, deltasq, cor.fn, n.samples, verbose)

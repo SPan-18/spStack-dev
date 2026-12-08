@@ -46,6 +46,10 @@ interest subsequently proceed from the \emph{stacked} posterior,
 }
 where \eqn{\mathcal{M} = \{M_1, \ldots, M_g\}} is the collection of candidate
 models.
+
+If the fit used lazy sampling (see the argument \code{weight.tol} of
+\code{\link[=spLMstack]{spLMstack()}}), only the sampled models are drawn from, with probabilities
+given by its element \code{weights.sampling}.
 }
 \examples{
 set.seed(1234)

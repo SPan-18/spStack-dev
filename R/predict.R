@@ -30,7 +30,9 @@
 #' predictive distribution of the latent process, the mean, and the response at
 #' the new locations or times. An entry with the tag `prediction` is added
 #' and contains the new coordinates and covariates, and whether the joint
-#' posterior predictive samples were requested.
+#' posterior predictive samples were requested. For an `spLMstack` object fit
+#' with lazy sampling (see its argument `weight.tol`), predictions are made
+#' only for the candidate models that have posterior samples.
 #' @author Soumyakanti Pan <span18@ucla.edu>,\cr
 #' Sudipto Banerjee <sudipto@ucla.edu>
 #' @seealso [spLMexact()], [spLMstack()], [spGLMexact()], [spGLMstack()],
@@ -886,7 +888,9 @@ posteriorPredict <- function(mod_out, coords_new, covars_new, joint = FALSE,
         cor.fn <- mod_out$cor.fn
         nModels <- mod_out$n.models
 
-        for(i in 1:nModels){
+        active <- if(is.null(mod_out$active)) rep(TRUE, nModels) else mod_out$active
+
+        for(i in which(active)){
 
             # model parameters, by name (nu is NA and unused for exponential)
             pars <- model_params(mod_out, i)

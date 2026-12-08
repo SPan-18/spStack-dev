@@ -3,6 +3,8 @@
 * New model families: `svcLMexact()`, `svcLMstack()`, `svcGLMexact()` and `svcGLMstack()` for spatially varying coefficients model, and `stvcLMexact()`, `stvcLMstack()` for Gaussian spatially-temporally varying coefficients model.
 * Faster, leaner and more robust backend: closed-form exact LOO for the Gaussian models, deletion updates for GLM LOO and K-fold CV, PSIS in C++, informative errors, and a new `diagnostics` element.
 * Breaking changes: in `spLMexact()`/`spLMstack()` the inverse-gamma prior is on the noise variance `sigmaSq`; stacked fits store `model.params` and `stacking.summary`.
+* `spLMstack()` gains `weight.tol` (default `1e-4`) for lazy sampling with exact LOO: posterior samples are drawn only for candidate models with stacking weight at least `weight.tol`; the others have `NULL` samples. Set `weight.tol = 0` to sample every model.
+* Stacking weights: the predictive densities are scaled observation by observation before the optimization, which avoids some solver failures (and the slow fallback solvers that followed).
 * New lean synthetic datasets `simSpatial` and `simSpaceTime` replace the old datasets and `sim_spData()`; all examples and vignettes use them. `surfaceplot()`/`surfaceplot2()` use a colorblind-friendly palette.
 
 # spStack 1.1.3

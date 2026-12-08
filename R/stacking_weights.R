@@ -73,8 +73,8 @@ get_stacking_weights <- function(log_loopd, solver = NULL, verbose = TRUE){
   ## Numerical stabilization
   ## -----------------------------
 
-  shift <- max(log_loopd, na.rm = TRUE)
-  loopd <- exp(log_loopd - shift)
+  # scale each row by its maximum; the optimal weights are unchanged
+  loopd <- exp(log_loopd - apply(log_loopd, 1, max))
 
   M <- ncol(loopd)
 

@@ -32,6 +32,10 @@
 #' }
 #' where \eqn{\mathcal{M} = \{M_1, \ldots, M_g\}} is the collection of candidate
 #' models.
+#'
+#' If the fit used lazy sampling (see the argument \code{weight.tol} of
+#' [spLMstack()]), only the sampled models are drawn from, with probabilities
+#' given by its element \code{weights.sampling}.
 #' @author Soumyakanti Pan <span18@ucla.edu>,\cr
 #' Sudipto Banerjee <sudipto@ucla.edu>
 #' @seealso [spLMstack()], [spGLMstack()], [svcLMstack()], [svcGLMstack()],
@@ -62,7 +66,9 @@ stackedSampler <- function(mod_out, n.samples){
 
   n_obs <- dim(mod_out$X)[1L]
   p_obs <- dim(mod_out$X)[2L]
-  n_post <- dim(mod_out$samples[[1L]][['beta']])[2]
+  # first model with posterior samples
+  first_model <- if(is.null(mod_out$active)) 1L else which(mod_out$active)[1L]
+  n_post <- dim(mod_out$samples[[first_model]][['beta']])[2]
 
   if(missing(n.samples)){
     n.samples <- n_post
@@ -85,16 +91,20 @@ stackedSampler <- function(mod_out, n.samples){
                          'svcGLMstack', 'pp.svcGLMstack'))){
 
     nModels <- mod_out$n.models
-    model_id <- sample(seq_len(nModels), n.samples, replace = TRUE, prob = mod_out$stacking.weights)
+    weights <- mod_out$weights.sampling
+    if(is.null(weights)){
+      weights <- mod_out$stacking.weights
+    }
+    model_id <- sample(seq_len(nModels), n.samples, replace = TRUE, prob = weights)
 
-    param_names <- names(mod_out$samples[[1L]])
+    param_names <- names(mod_out$samples[[first_model]])
     result <- vector("list", length(param_names))
     names(result) <- param_names
 
     for(param in param_names){
 
       # Determine shape of the parameter
-      first_param <- mod_out$samples[[1]][[param]]
+      first_param <- mod_out$samples[[first_model]][[param]]
       is_matrix <- is.matrix(first_param)
       d <- if (is_matrix) nrow(first_param) else 1
 

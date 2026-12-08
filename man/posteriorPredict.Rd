@@ -41,7 +41,9 @@ with the tag \code{samples} is updated and will include samples from the posteri
 predictive distribution of the latent process, the mean, and the response at
 the new locations or times. An entry with the tag \code{prediction} is added
 and contains the new coordinates and covariates, and whether the joint
-posterior predictive samples were requested.
+posterior predictive samples were requested. For an \code{spLMstack} object fit
+with lazy sampling (see its argument \code{weight.tol}), predictions are made
+only for the candidate models that have posterior samples.
 }
 \description{
 A function to sample from the posterior predictive distribution
