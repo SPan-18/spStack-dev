@@ -124,7 +124,7 @@ print(mod1$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod1$run.time)
 #>    user  system elapsed 
-#>   0.030   0.000   0.023 
+#>   0.053   0.000   0.037 
 
 post_samps <- stackedSampler(mod1)
 post_beta <- post_samps$beta

@@ -307,7 +307,7 @@ print(mod3$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod3$run.time)
 #>    user  system elapsed 
-#>   1.111   0.007   0.554
+#>   1.934   0.017   1.322
 ```
 
 ### Analyzing samples from the stacked posterior
@@ -631,7 +631,7 @@ print(mod2$diagnostics$solver$status)
 #> [1] "optimal"
 print(mod2$run.time)
 #>    user  system elapsed 
-#>  47.982   0.033  13.009
+#>  76.093   0.056  20.558
 ```
 
 Further, we can recover the posterior samples of the scale parameters by

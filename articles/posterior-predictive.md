@@ -178,9 +178,6 @@ mod1 <- spGLMstack(y_pois ~ x1 + x2, data = dat_train, family = "poisson",
                    verbose = TRUE)
 ```
 
-    ## Warning: Solution may be inaccurate. Try another solver, adjusting the solver settings,
-    ## or solve with `verbose = TRUE` for more information.
-
     ## 
     ## STACKING WEIGHTS:
     ## 
@@ -219,13 +216,6 @@ mod1 <- spGLMstack(y_pois ~ x1 + x2, data = dat_train, family = "poisson",
     ## | Model 31 |    6|  1.75|      0.75| 1      |
     ## | Model 32 |    8|  1.75|      0.75| 0      |
     ## +----------+-----+------+----------+--------+
-    ## 
-    ## ----------------------------------------
-    ##  Diagnostics
-    ## ----------------------------------------
-    ## Stacking weights:
-    ##   - solver CVXR:CLARABEL returned status 'optimal_inaccurate'.
-    ## ----------------------------------------
 
 Define the new coordinates, run
 [`posteriorPredict()`](https://span-18.github.io/spStack-dev/reference/posteriorPredict.md),
