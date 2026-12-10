@@ -61,7 +61,11 @@
 #'  exact leave-one-out predictive densities which requires computation almost
 #'  equivalent to fitting the model \eqn{n} times. The option `'PSIS'` is
 #'  faster and finds approximate leave-one-out predictive densities using
-#'  Pareto-smoothed importance sampling (Gelman *et al.* 2024).
+#'  Pareto-smoothed importance sampling (Gelman *et al.* 2024). The option
+#'  `'rowdel'` is a legacy method that finds the same densities as `'exact'`
+#'  by deleting each row and column from the Cholesky factor of the marginal
+#'  covariance matrix (see [cholUpdateDel()]); it is slower and retained for
+#'  comparison and reproducibility.
 #' @param verbose logical. If \code{verbose = TRUE}, prints model description.
 #' @param ... currently no additional argument.
 #' @return An object of class \code{spLMexact}, which is a list with the
@@ -330,9 +334,9 @@ spLMexact <- function(formula, data = parent.frame(), coords, cor.fn,
 
   if(loopd){
     loopd.method <- tolower(loopd.method)
-    if(!loopd.method %in% c("exact", "psis")){
+    if(!loopd.method %in% c("exact", "psis", "rowdel")){
       stop("loopd.method = '", loopd.method, "' is not a valid option; choose
-           from c('exact', 'PSIS').")
+           from c('exact', 'PSIS', 'rowdel').")
     }
   }else{
     loopd.method <- "none"

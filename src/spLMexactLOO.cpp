@@ -45,6 +45,7 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
 
   const char *exact_str = "exact";
   const char *psis_str = "psis";
+  const char *rowdel_str = "rowdel";
 
   if(!sampleMode && !(loopd && loopd_method == exact_str)){
     Rf_error("c++ error: sampleMode = 0 requires exact leave-one-out predictive densities.\n");
@@ -100,6 +101,8 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
 
   // exact leave-one-out predictive densities are computed in closed form from inv(Vy)
   const int loopd_exact = (loopd && loopd_method == exact_str);
+  // legacy: the same densities by deleting row/column i from chol(Vy) (row-deletion Cholesky updates)
+  const int loopd_rowdel = (loopd && loopd_method == rowdel_str);
   SEXP loopd_out_r = R_NilValue;                                                   // leave-one-out predictive densities
   SEXP loopd_k_r = R_NilValue;                                                     // Pareto k diagnostics (PSIS only)
   if(loopd){
@@ -115,6 +118,14 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
   // construct marginal covariance matrix Vy = R + deltasq*I in place
   for(i = 0; i < n; i++){
     cholVy[i*n + i] += deltasq;
+  }
+
+  // the legacy row-deletion method needs Vy itself (its factor is overwritten below)
+  double *VyCopy = NULL;
+  if(loopd_rowdel){
+    const int nnVy = n * n;
+    VyCopy = (double *) R_alloc((size_t) n * n, sizeof(double));
+    F77_NAME(dcopy)(&nnVy, cholVy, &incOne, VyCopy, &incOne);                                // lower triangle used only
   }
 
   // chol(Vy)
@@ -191,6 +202,94 @@ static SEXP spLMexactLOO_fit(double *Y, double *X, int n, int p, double *cholVy,
     R_chk_free(tmp_np);
     if(loopd_exact){ R_chk_free(looQr); }
     Rf_error("c++ error: posterior scale of sigmaSq is not positive (sse = %g).\n", sse);
+  }
+
+
+  /*****************************************
+   Legacy leave-one-out predictive densities by row deletion
+   *****************************************/
+  // For each i, chol(Vy[-i,-i]) is obtained from chol(Vy) by a row/column deletion update (a rank-one
+  // update of the trailing block, O(n^2)), and the conjugate posterior from D_{-i} is formed with
+  // triangular solves, O(n^2*p), so the total cost is O(n^3*p). The densities are those of the exact
+  // closed-form method; this route is retained for comparison and reproducibility.
+  if(loopd_rowdel){
+
+    const int n1 = n - 1;
+    const int q = p + 2;
+    double *L1 = (double *) R_alloc((size_t) n1 * n1, sizeof(double));
+    double *wDel = (double *) R_alloc(n, sizeof(double));
+    double *Wm = (double *) R_alloc((size_t) n1 * q, sizeof(double));          // [X[-i,], Y[-i], Vy[-i,i]]
+    double *Gp = (double *) R_alloc(pp, sizeof(double));
+    double *rhs = (double *) R_alloc(p, sizeof(double));
+    double *bhat = (double *) R_alloc(p, sizeof(double));
+    double *dvec = (double *) R_alloc(p, sizeof(double));
+    double *gvec = (double *) R_alloc(p, sizeof(double));
+    double *tp1 = (double *) R_alloc(p, sizeof(double));
+    double *tp2 = (double *) R_alloc(p, sizeof(double));
+    double *res = (double *) R_alloc(n1, sizeof(double));
+    const double a_i = sigmaSqIGa + 0.5 * n1;
+    int k, r, a;
+    double sse_i = 0.0, b_i = 0.0, quad = 0.0, loc = 0.0, sch = 0.0, scale = 0.0, cc = 0.0;
+
+    for(i = 0; i < n; i++){
+
+      cholRowDelUpdate(n, cholVy, i, L1, wDel);                                                              // L1 = chol(Vy[-i,-i])
+
+      for(a = 0; a < p; a++){
+        for(k = 0, r = 0; k < n; k++){
+          if(k == i){continue;}
+          Wm[(size_t) a * n1 + r] = X[(size_t) a * n + k]; r++;
+        }
+      }
+      for(k = 0, r = 0; k < n; k++){
+        if(k == i){continue;}
+        Wm[(size_t) p * n1 + r] = Y[k];
+        Wm[(size_t) (p + 1) * n1 + r] = (k > i) ? VyCopy[(size_t) i * n + k] : VyCopy[(size_t) k * n + i];  // Vy[k,i]
+        r++;
+      }
+      F77_NAME(dtrsm)(lside, lower, ntran, nUnit, &n1, &q, &one, L1, &n1, Wm, &n1 FCONE FCONE FCONE FCONE);  // Wm = cholinv(Vy[-i,-i])*Wm
+
+      double *Wx = Wm;
+      double *u = &Wm[(size_t) p * n1];
+      double *cvec = &Wm[(size_t) (p + 1) * n1];
+
+      // posterior of beta given D_{-i}: G = t(Wx)*Wx + VbetaInv, bhat = inv(G)*(t(Wx)*u + VbetaInvMuBeta)
+      F77_NAME(dcopy)(&pp, VbetaInv, &incOne, Gp, &incOne);
+      F77_NAME(dsyrk)(lower, ytran, &p, &n1, &one, Wx, &n1, &one, Gp, &p FCONE FCONE);
+      F77_NAME(dcopy)(&p, VbetaInvMuBeta, &incOne, rhs, &incOne);
+      F77_NAME(dgemv)(ytran, &n1, &p, &one, Wx, &n1, u, &incOne, &one, rhs, &incOne FCONE);
+      F77_NAME(dpotrf)(lower, &p, Gp, &p, &info FCONE);
+      if(info != 0){Rf_error("c++ error: Cholesky factorization of t(X)*inv(Vy)*X + inv(Vbeta) failed after deleting observation %i; check X for collinear columns.\n", i + 1);}
+      F77_NAME(dcopy)(&p, rhs, &incOne, bhat, &incOne);
+      F77_NAME(dtrsv)(lower, ntran, nUnit, &p, Gp, &p, bhat, &incOne FCONE FCONE FCONE);
+      F77_NAME(dtrsv)(lower, ytran, nUnit, &p, Gp, &p, bhat, &incOne FCONE FCONE FCONE);                    // bhat = posterior mean of beta given D_{-i}
+
+      // residual and its sum of squares (plus the prior term)
+      F77_NAME(dcopy)(&n1, u, &incOne, res, &incOne);
+      F77_NAME(dgemv)(ntran, &n1, &p, &negOne, Wx, &n1, bhat, &incOne, &one, res, &incOne FCONE);          // res = u - Wx*bhat
+      sse_i = F77_CALL(ddot)(&n1, res, &incOne, res, &incOne);
+      if(betaPrior == "normal"){
+        F77_NAME(dcopy)(&p, bhat, &incOne, tp1, &incOne);
+        F77_NAME(daxpy)(&p, &negOne, betaMu, &incOne, tp1, &incOne);                                          // bhat - muBeta
+        F77_NAME(dsymv)(lower, &p, &one, VbetaInv, &p, tp1, &incOne, &zero, tp2, &incOne FCONE);
+        sse_i += F77_CALL(ddot)(&p, tp1, &incOne, tp2, &incOne);
+      }
+
+      // predictive location and squared scale (before the factor b_i/a_i)
+      F77_NAME(dgemv)(ytran, &n1, &p, &one, Wx, &n1, cvec, &incOne, &zero, gvec, &incOne FCONE);           // gvec = t(Wx)*c
+      for(a = 0; a < p; a++){dvec[a] = X[(size_t) a * n + i] - gvec[a];}                                   // d = x_i - t(Wx)*c
+      F77_NAME(dtrsv)(lower, ntran, nUnit, &p, Gp, &p, dvec, &incOne FCONE FCONE FCONE);
+      quad = F77_CALL(ddot)(&p, dvec, &incOne, dvec, &incOne);                                            // t(d)*inv(G)*d
+      cc = F77_CALL(ddot)(&n1, cvec, &incOne, cvec, &incOne);                                             // t(c)*c
+      loc = F77_CALL(ddot)(&n1, cvec, &incOne, res, &incOne);                                             // t(c)*res
+      for(a = 0; a < p; a++){loc += X[(size_t) a * n + i] * bhat[a];}                                     // + t(x_i)*bhat
+      sch = VyCopy[(size_t) i * n + i] - cc + quad;
+      b_i = sigmaSqIGb + 0.5 * sse_i;
+      scale = sqrt((b_i / a_i) * sch);
+      REAL(loopd_out_r)[i] = Rf_dt((Y[i] - loc) / scale, 2.0 * a_i, 1) - log(scale);
+
+    }
+
   }
 
   double *diagVyInv = NULL;

@@ -29,7 +29,10 @@
 #'  option `'exact'` corresponds to exact leave-one-out predictive densities.
 #'  The option `'PSIS'` is faster, as it finds approximate leave-one-out
 #'  predictive densities using Pareto-smoothed importance sampling
-#'  (Gelman *et al.* 2024).
+#'  (Gelman *et al.* 2024). The option `'rowdel'` is a legacy method that finds
+#'  the same densities as `'exact'` by row-deletion Cholesky updates (see
+#'  [cholUpdateDel()]); it is slower, samples every candidate model (no lazy
+#'  sampling), and is retained for comparison and reproducibility.
 #' @param parallel logical. If \code{parallel=FALSE}, the parallelization plan,
 #'  if set up by the user, is ignored. If \code{parallel=TRUE}, the function
 #'  inherits the parallelization plan that is set by the user via the function
@@ -350,8 +353,8 @@ spLMstack <- function(formula, data = parent.frame(), coords, cor.fn,
 
   loopd.method <- tolower(loopd.method)
 
-  if(!loopd.method %in% c("exact", "psis")){
-    stop("error: Invalid loopd_method. Valid options are 'exact' and 'PSIS'.")
+  if(!loopd.method %in% c("exact", "psis", "rowdel")){
+    stop("error: Invalid loopd_method. Valid options are 'exact', 'PSIS' and 'rowdel'.")
   }
 
   #### lazy sampling ####

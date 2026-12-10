@@ -32,6 +32,15 @@
 #' Cholesky factor of the \eqn{(n-n_k)\times(n-n_k)} matrix \eqn{B_{I}} for a
 #' subset \eqn{I} of \eqn{\{1, \ldots, n\}} containing \eqn{n_k} consecutive
 #' indices, given the factor \eqn{A}.
+#'
+#' The deletion updates are the legacy route to leave-one-out and K-fold
+#' cross-validation: for the Gaussian models, [spLMexact()] and the other
+#' conjugate linear models now obtain the exact leave-one-out predictive
+#' densities in closed form from the inverse already computed for sampling,
+#' which is faster, so they no longer need these updates. The non-Gaussian
+#' families ([spGLMexact()] and [stvcGLMexact()]) still use the row and block
+#' deletion updates to avoid refactorizing the reduced matrices, and the
+#' functions are exported for general use and for reproducing earlier results.
 #' @references Oswin Krause and Christian Igel. 2015. "A More Efficient Rank-one
 #' Covariance Matrix Update for Evolution Strategies". In *Proceedings of the
 #' 2015 ACM Conference on Foundations of Genetic Algorithms XIII* (FOGA '15).
